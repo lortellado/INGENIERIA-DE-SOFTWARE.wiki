@@ -25,5 +25,5 @@ Preocupaciones Arquitectónicas (CRN)
 
 Temas transversales que la arquitectura debe resolver sin afectar los flujos principales.
 
-CRN1: Establecer la arquitectura del sistema
-CRN2: Recolección de datos analíticos de viajes.
+    CRN1: Establecer la arquitectura del sistema
+    CRN2: Recolección de datos analíticos de viajes.
