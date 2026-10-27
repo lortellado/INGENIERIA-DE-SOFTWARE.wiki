@@ -1,15 +1,26 @@
-| ID | Atributo | Escenario (resumen) | Valor | Riesgo | Justificación |
-|---|---|---|---|---|---|
-| QA-1 | Performance | Cambio en la fuente visible en app en < 5 min | H | H | **Valor:** es la propuesta de valor ("único punto de verdad"); si la info llega vieja, el producto no sirve. **Riesgo:** exige ingesta masiva (correo + APIs) con una cota dura de 5 min. |
-| QA-2 | Performance | Dashboard web responde en ≤ 800 ms | H | M | **Valor:** impacta la experiencia en cada visita. **Riesgo:** es alcanzable con caché y modelo de lectura optimizado, solo hay que medirlo. |
-| QA-3 | Performance | FCP móvil < 1.4 s | H | M | **Valor:** el móvil es canal principal del viajero. **Riesgo:** técnicas conocidas (CDN, payload mínimo, carga progresiva). |
-| QA-4 | Availability | ≤ 5 min/mes de downtime | H | H | **Valor:** sistema global, un viajero varado necesita acceso en cualquier momento. **Riesgo:** 5 min/mes ≈ 99.988 % de uptime, lo que exige multi-zona y failover automático. |
-| QA-5 | Scalability | Pico ×10 sin degradar latencia > 20 % | H | H | **Valor:** los picos coinciden con las disrupciones, cuando más se usa el sistema. **Riesgo:** requiere autoescalado y desacople entre lectura e ingesta. |
-| QA-6 | Interoperability | Nueva API de aerolínea/rentadora sin tocar el core | H | M | **Valor:** es el núcleo del negocio. **Riesgo:** el patrón adapter es conocido; la dificultad está en la heterogeneidad de las APIs. |
-| QA-7 | Interoperability | Correo de Gmail/Outlook/IMAP escaneado y convertido en reserva | H | H | **Valor:** es la fuente principal de reservas. **Riesgo:** con 15 M de cuentas hay OAuth, rate limits, formatos heterogéneos y deduplicación. |
-| QA-8 | Interoperability | Itinerario compartido en red social | M | L | **Valor:** es una funcionalidad secundaria. **Riesgo:** integraciones simples y estándar (links/Open Graph). |
-| QA-9 | Security | Credenciales de correo protegidas, 0 correos expuestos | H | H | **Valor:** se accede a correo personal; una brecha es un riesgo legal y reputacional. **Riesgo:** gestión de tokens a escala y superficie de ataque amplia. |
-| QA-10 | Security | Acceso de no designados denegado y registrado | H | M | **Valor:** es explícito en el enunciado. **Riesgo:** el modelo de permisos por itinerario es conocido. |
-| QA-11 | Evolvability | Nuevo tipo de reserva en ≤ 2 semanas sin tocar lo existente | H | M | **Valor:** el enunciado lo exige y define cómo crece el producto. **Riesgo:** requiere un modelo de reserva extensible, pero es un problema conocido. |
-| QA-12 | Usability / i18n | Nueva región/idioma solo con configuración | M | M | **Valor:** necesario para el mercado internacional, pero no para el MVP. **Riesgo:** afecta datos y despliegue, no el núcleo. |
-| QA-13 | Performance | Analítica pesada degrada latencia operativa ≤ 10 % | M | H | **Valor:** monetización, pero secundaria frente a la experiencia del usuario. **Riesgo:** consultas pesadas compiten con la carga operativa y exigen separar modelos de lectura. |
+# Utility Tree
+
+Prioridad: (Valor para el negocio, Riesgo técnico) — H: alto, M: medio, L: bajo.
+
+| ID | Atributo | Refinamiento | Escenario (resumen) | Valor | Riesgo | Justificación |
+|---|---|---|---|---|---|---|
+| QA-1 | Rendimiento | Frescura de datos | Un cambio en la fuente externa es visible en la app en < 5 min | H | H | **Valor:** es la propuesta del producto ("único punto de verdad"); información desactualizada lo vuelve inútil. **Riesgo:** exige ingesta masiva desde correo y APIs con una cota dura de tiempo. |
+| QA-2 | Rendimiento | Latencia web | El panel web responde en ≤ 800 ms | H | M | **Valor:** impacta en cada visita del usuario. **Riesgo:** alcanzable con tácticas conocidas (caché, modelo de lectura optimizado). |
+| QA-3 | Rendimiento | Latencia móvil | Primer despliegue de contenido móvil en < 1,4 s | H | M | **Valor:** el móvil es el canal principal del viajero en tránsito. **Riesgo:** técnicas conocidas (CDN, payload mínimo, carga progresiva). |
+| QA-4 | Disponibilidad | Tolerancia a fallas | Ante la falla de un componente, el servicio continúa; ≤ 5 min/mes de inactividad no planificada | H | H | **Valor:** uso global; un viajero varado necesita acceso en cualquier momento. **Riesgo:** ≈ 99,988 % de uptime exige redundancia multi-zona y failover automático. |
+| QA-5 | Escalabilidad | Picos de carga | Ante una disrupción masiva, soporta 5× la carga normal manteniendo ≤ 800 ms y < 5 min | H | H | **Valor:** los picos coinciden con las disrupciones, cuando más se usa el sistema. **Riesgo:** requiere autoescalado y desacople entre lectura e ingesta. |
+| QA-6 | Seguridad | Acceso a correos | El 100 % de los accesos no autorizados a correos es rechazado, registrado y notificado | H | H | **Valor:** se accede a correo personal; una brecha implica riesgo legal y reputacional. **Riesgo:** gestión segura de tokens a escala y amplia superficie de ataque. |
+| QA-7 | Seguridad | Itinerarios compartidos | El 100 % de los accesos de personas no designadas es rechazado y registrado | H | M | **Valor:** requerido explícitamente por el enunciado. **Riesgo:** el control de acceso por recurso es un problema conocido. |
+| QA-8 | Interoperabilidad | APIs de terceros | El 100 % de los mensajes válidos de terceros se procesa y el 100 % de los inválidos se rechaza y registra | H | M | **Valor:** la integración con terceros es núcleo del negocio. **Riesgo:** APIs estándar, pero con heterogeneidad entre proveedores. |
+| QA-9 | Evolucionabilidad | Nuevos medios de transporte | Se incorpora un nuevo medio de transporte sin modificar los existentes ni afectar a los usuarios | H | M | **Valor:** el enunciado lo exige y define cómo crece el producto. **Riesgo:** requiere un modelo de reserva extensible, pero es un problema conocido. |
+| QA-10 | Internacionalización | Operación multirregión | Usuarios de distintos países son atendidos desde su región, con su idioma, manteniendo ≤ 800 ms / 1,4 s | M | H | **Valor:** necesario para el mercado internacional, no crítico para el lanzamiento. **Riesgo:** sostener las latencias globalmente exige despliegue y replicación de datos multirregión. |
+| QA-11 | Usabilidad | Capacidades nativas | El usuario ve su ubicación respecto de su itinerario usando el GPS del móvil | M | L | **Valor:** mejora la experiencia pero no es central. **Riesgo:** API nativa estándar del dispositivo. |
+
+## Drivers seleccionados para el ADD
+Escenarios (H, H), que guían las primeras iteraciones:
+- **QA-1** Frescura de datos (< 5 min)
+- **QA-4** Disponibilidad (≤ 5 min/mes)
+- **QA-5** Escalabilidad ante picos
+- **QA-6** Seguridad en el acceso a correos
+
+Escenarios (H, M), que se abordan en iteraciones posteriores: QA-2, QA-3, QA-7, QA-8, QA-9.
