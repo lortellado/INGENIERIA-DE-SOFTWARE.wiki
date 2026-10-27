@@ -1,55 +1,15 @@
-# Utility tree
-
-Árbol de utilidad construido según Bass, Clements y Kazman (*Software Architecture in Practice*, 4ª ed., §19.4).
-Cada hoja es un escenario de calidad etiquetado con **(valor de negocio, riesgo técnico)** en escala H/M/L.
-Los escenarios completos de 6 partes están en [Atributos de calidad](Atributos-de-calidad).
-
-> **Método:** el valor de negocio fue estimado por el grupo (no hay stakeholder disponible).
-> El riesgo técnico fue estimado según nuestra experiencia y el dominio.
-
-## Árbol
-
-```
-Utilidad
-├── Performance
-│   ├── Latencia de actualización
-│   │   └── QA-1  Cambio en fuente externa → visible en app en < 5 min (H,H)
-│   ├── Tiempo de respuesta web
-│   │   └── QA-2  Dashboard web responde en ≤ 800 ms (H,M)
-│   ├── Carga inicial en móvil
-│   │   └── QA-3  First Contentful Paint < 1.4 s (H,M)
-│   └── Aislamiento de analítica
-│       └── QA-13 Consulta analítica pesada → latencia operativa degrada ≤ 10 % (M,H)
-├── Availability
-│   └── Disponibilidad global
-│       └── QA-4  Falla de nodo/zona → sigue operando; ≤ 5 min/mes de downtime (H,H)
-├── Scalability
-│   └── Picos por disrupciones
-│       └── QA-5  Tráfico ×10 → latencia no degrada más de 20 % (H,H)
-├── Interoperability
-│   ├── Proveedores de viaje   → QA-6  Nueva API estándar integrada sin tocar el core (H,M)
-│   ├── Proveedores de correo  → QA-7  Gmail/Outlook/IMAP escaneados sin tocar el core (H,H)
-│   └── Redes sociales         → QA-8  Itinerario compartido con formato de la red (M,L)
-├── Security
-│   ├── Acceso a correos       → QA-9  Credenciales protegidas, 0 correos expuestos (H,H)
-│   └── Itinerarios compartidos→ QA-10 Acceso de no designados denegado y registrado (H,M)
-├── Evolvability
-│   └── Nuevos transportes     → QA-11 Nuevo tipo de reserva en ≤ 2 semanas sin tocar lo existente (H,M)
-└── Usability / i18n
-    └── Multirregión           → QA-12 Nueva región/idioma solo con configuración (M,M)
-```
-
-## Priorización
-
 | ID | Atributo | Escenario (resumen) | Valor | Riesgo | Justificación |
 |---|---|---|---|---|---|
-| QA-1 | Performance | Actualización en < 5 min | H | H | Es la propuesta de valor; exige ingesta masiva |
-| ... | ... | ... | ... | ... | ... |
-
-## Primary drivers
-
-QA-1, QA-4, QA-5, QA-7, QA-9 (todos H,H). Guían las primeras iteraciones ADD.
-
-## Supuestos a validar
-
-- ×10 de tráfico (QA-5), 2 semanas (QA-11), 10 % (QA-13): no figuran en el enunciado.
+| QA-1 | Performance | Cambio en la fuente visible en app en < 5 min | H | H | **Valor:** es la propuesta de valor ("único punto de verdad"); si la info llega vieja, el producto no sirve. **Riesgo:** exige ingesta masiva (correo + APIs) con una cota dura de 5 min. |
+| QA-2 | Performance | Dashboard web responde en ≤ 800 ms | H | M | **Valor:** impacta la experiencia en cada visita. **Riesgo:** es alcanzable con caché y modelo de lectura optimizado, solo hay que medirlo. |
+| QA-3 | Performance | FCP móvil < 1.4 s | H | M | **Valor:** el móvil es canal principal del viajero. **Riesgo:** técnicas conocidas (CDN, payload mínimo, carga progresiva). |
+| QA-4 | Availability | ≤ 5 min/mes de downtime | H | H | **Valor:** sistema global, un viajero varado necesita acceso en cualquier momento. **Riesgo:** 5 min/mes ≈ 99.988 % de uptime, lo que exige multi-zona y failover automático. |
+| QA-5 | Scalability | Pico ×10 sin degradar latencia > 20 % | H | H | **Valor:** los picos coinciden con las disrupciones, cuando más se usa el sistema. **Riesgo:** requiere autoescalado y desacople entre lectura e ingesta. |
+| QA-6 | Interoperability | Nueva API de aerolínea/rentadora sin tocar el core | H | M | **Valor:** es el núcleo del negocio. **Riesgo:** el patrón adapter es conocido; la dificultad está en la heterogeneidad de las APIs. |
+| QA-7 | Interoperability | Correo de Gmail/Outlook/IMAP escaneado y convertido en reserva | H | H | **Valor:** es la fuente principal de reservas. **Riesgo:** con 15 M de cuentas hay OAuth, rate limits, formatos heterogéneos y deduplicación. |
+| QA-8 | Interoperability | Itinerario compartido en red social | M | L | **Valor:** es una funcionalidad secundaria. **Riesgo:** integraciones simples y estándar (links/Open Graph). |
+| QA-9 | Security | Credenciales de correo protegidas, 0 correos expuestos | H | H | **Valor:** se accede a correo personal; una brecha es un riesgo legal y reputacional. **Riesgo:** gestión de tokens a escala y superficie de ataque amplia. |
+| QA-10 | Security | Acceso de no designados denegado y registrado | H | M | **Valor:** es explícito en el enunciado. **Riesgo:** el modelo de permisos por itinerario es conocido. |
+| QA-11 | Evolvability | Nuevo tipo de reserva en ≤ 2 semanas sin tocar lo existente | H | M | **Valor:** el enunciado lo exige y define cómo crece el producto. **Riesgo:** requiere un modelo de reserva extensible, pero es un problema conocido. |
+| QA-12 | Usability / i18n | Nueva región/idioma solo con configuración | M | M | **Valor:** necesario para el mercado internacional, pero no para el MVP. **Riesgo:** afecta datos y despliegue, no el núcleo. |
+| QA-13 | Performance | Analítica pesada degrada latencia operativa ≤ 10 % | M | H | **Valor:** monetización, pero secundaria frente a la experiencia del usuario. **Riesgo:** consultas pesadas compiten con la carga operativa y exigen separar modelos de lectura. |
