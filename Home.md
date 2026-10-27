@@ -9,16 +9,17 @@ Diseño de la arquitectura del sistema **Trotamundos** aplicando **ADD (Attribut
 |  |  |
 
 ## Índice
-1. [Análisis inicial](Contexto)
-   - [Diagrama de contexto](Contexto)
-   - [Requerimientos funcionales](Requerimientos-Funcionales)
-   - [Atributos de calidad](Atributos-de-Calidad)
-   - [Utility tree](Utility-Tree)
-   - [Restricciones y concerns](Restricciones-y-Concerns)
-2. [Iteraciones ADD](Iteraciones-ADD)
-3. [ADRs](ADRs)
-4. [Vistas arquitectónicas](Vistas)
-5. [Prototipo](Prototipo)
+
+1. [Análisis inicial](https://github.com/lortellado/INGENIERIA-DE-SOFTWARE/wiki/Analisis-inicial)
+   - Diagrama de contexto *(pendiente)*
+   - [Requerimientos funcionales](https://github.com/lortellado/INGENIERIA-DE-SOFTWARE/wiki/Analisis-inicial#casos-de-uso-uc)
+   - [Atributos de calidad](https://github.com/lortellado/INGENIERIA-DE-SOFTWARE/wiki/Analisis-inicial#atributos-de-calidad-qa)
+   - [Utility tree](https://github.com/lortellado/INGENIERIA-DE-SOFTWARE/wiki/Utility-tree)
+   - [Restricciones y concerns](https://github.com/lortellado/INGENIERIA-DE-SOFTWARE/wiki/Analisis-inicial#restricciones-constraints)
+2. [Iteraciones ADD](https://github.com/lortellado/INGENIERIA-DE-SOFTWARE/wiki/Iteracion-1)
+3. [ADRs](https://github.com/lortellado/INGENIERIA-DE-SOFTWARE/wiki/ADRs) *(pendiente)*
+4. Vistas arquitectónicas *(pendiente)*
+5. Prototipo *(pendiente)*
 
 ## Entregas
 | Entrega | Fecha | Contenido |
