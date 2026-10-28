@@ -69,3 +69,56 @@
 ### 4. Estado del Design Backlog
 
 El 100 % de los elementos anteriores ingresa al *design backlog* en la columna **Not Yet Addressed**.
+
+## Step 2: Iteration goal
+
+### 1. Definición del Goal
+
+* **Iteration Goal:** **CRN-1 — Establecer la estructura general del sistema.**
+
+---
+
+### 2. Fundamento Metodológico (Roadmap Greenfield — Kazman Cap. 4 / Filmina 9)
+
+En sistemas *greenfield* dentro de un dominio maduro, el método ADD prescribe que la primera iteración no debe intentar resolver casos de uso específicos ni implementar lógica de negocio, sino **definir el esqueleto arquitectónico macro** (Reference Architecture + Deployment Patterns).
+
+Siguiendo el principio *"let risk be your guide"*, se deben tomar primero las decisiones estructurales más difíciles y costosas de revertir: el estilo del back-end, la forma en que se comunican los componentes y el aislamiento de fallas para proteger los atributos de calidad más críticos.
+
+---
+
+### 3. Drivers Seleccionados para Guiar la Estructura (Drivers a tener presentes)
+
+A partir del backlog cargado en el Step 1, se seleccionan los drivers que imponen fuerzas directas sobre la macro-estructura:
+
+| Driver | Tipo | Fuerza Arquitectónica sobre la Estructura General |
+|---|---|---|
+| **CRN-1** | Concern | **Driver guía:** Exige definir los límites del sistema, sus subsistemas principales y las vías de comunicación macro. |
+| **QA-4** (Disponibilidad ≤ 5 min/mes) | QA (H, H) | **99,988 % de uptime:** Descarta arquitecturas con puntos únicos de falla. Obliga a que los subsistemas fallen de manera aislada (evitar efecto cascada). |
+| **QA-5** (Escalabilidad 15M / picos 5×) | QA (H, H) | Exige que los componentes de ingesta masiva y los de consulta rápida puedan escalar horizontalmente de forma independiente. |
+| **QA-1** (Frescura < 5 min) | QA (H, H) | Exige un modelo de comunicación asíncrono basado en eventos; el sondeo o ingesta no puede ser sincrónico bloqueante. |
+| **QA-6** / **CRN-4** (Seguridad y tokens de correo) | QA (H, H) / Concern | Exige aislar físicamente el almacenamiento y procesamiento de tokens OAuth en un componente restringido, fuera del acceso general. |
+| **CRN-2** (Aislar analítica pesada) | Concern | Exige desacoplar el camino de ingesta analítica del camino transaccional para que las consultas pesadas del equipo de datos no consuman recursos del panel de usuarios. |
+| **CRN-3** (Resiliencia ante terceros) | Concern | Exige un intermediario asíncrono (broker) para absorber latencias o caídas de APIs de aerolíneas, hoteles y proveedores de correo. |
+| **CON-1** a **CON-5** | Constraints | **Todas presentes:** Acceso web/móvil (**CON-1**), APIs estándar (**CON-2**), interoperabilidad (**CON-3**), preparación multirregión (**CON-4**) y autorización explícita OAuth (**CON-5**). |
+
+> **Criterio rector de la iteración:** Seguridad perimetral, alta disponibilidad y desacoplamiento asíncrono desde el primer día.
+
+---
+
+### 4. Drivers Diferidos (Alcance Fuera de esta Iteración)
+
+Siguiendo la disciplina estricta de ADD, se explicita qué requerimientos del backlog **NO** se atienden en esta iteración y en qué momento se abordarán:
+
+* **Diferidos a la Iteración 2 (Primary Functionality):**
+  * Descomposición interna de la lógica de negocio y modelo de dominio de **UC1**, **UC4** y **UC9**.
+  * Tácticas finas de latencia para el panel web (**QA-2**) y móvil (**QA-3**).
+  * Definición de contratos e interfaces para APIs de terceros (**QA-8**).
+  * Reference architecture detallada para el cliente (**CON-1**).
+* **Diferidos a Iteraciones 3 y 4 (QAs secundarios, tácticas y operabilidad):**
+  * Control de acceso y tokens para compartir itinerarios (**QA-7**).
+  * Extensibilidad y contratos para nuevos transportes (**QA-9**).
+  * Despliegue y particionamiento multirregión fino (**QA-10**).
+  * Integración móvil con GPS (**QA-11**).
+  * Funcionalidad secundaria: whitelists (**UC2**), edición manual (**UC3**), archivado automático (**UC5**), integración con agencia preferida (**UC6**).
+* **Segunda Entrega:**
+  * Requerimientos funcionales avanzados (Módulo de Recomendación con human-in-the-loop o Asistente Virtual / Chatbot).
