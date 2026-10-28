@@ -77,7 +77,8 @@ En este paso bajamos el modelo conceptual y la arquitectura en capas a decisione
 
 4. **Enfoque Contract-First / Spec-driven (Requerimiento del TPE):**
    * Todas las APIs REST del sistema se especifican y documentan formalmente con **OpenAPI 3.0 (Swagger)** antes de escribir código.
-   * Todos los eventos asíncronos del bus se especifican formalmente con esquemas **AsyncAPI**.
+   *  Los eventos del bus de mensajería se especifican mediante formatos JSON estándar con sus campos obligatorios (sin           
+  │ herramientas adicionales).
 
 5. **Táctica de Modificabilidad: Externalizar Configuraciones (*Externalize Configurations*):**
    * Siguiendo la táctica oficial de la filmina 35, todos los parámetros variables (cadenas de conexión a la base de datos, credenciales y endpoints del broker) se extraen del código y se manejan mediante **variables de entorno**, permitiendo ejecutar el prototipo tanto en desarrollo local como en la nube sin cambiar una sola línea de código.
