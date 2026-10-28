@@ -42,48 +42,32 @@ Para estructurar internamente los servicios de back-end y definir las unidades d
 
 ## Step 5: Instanciación
 
-En este paso bajamos el modelo conceptual y la arquitectura en capas a decisiones técnicas concretas para cada servicio, discutiendo las alternativas descartadas:
+En este paso bajamos los conceptos teóricos a decisiones técnicas concretas para cada servicio, definiendo las tecnologías elegidas y las alternativas descartadas (Filminas 34 y 35):
 
----
-
-### 1. Decisiones de Instanciación
+### 1. Decisiones de Instanciación Tecnológica
 
 1. **Ubicación del Modelo de Dominio:**
-   * El **Domain Model** rico (con reglas de negocio y validaciones) se ubica **exclusivamente en el Trip Command Service** (escritura).
-   * El **Trip Query Service** (lectura) no contiene lógica de negocio pesada; maneja únicamente vistas y proyecciones desnormalizadas (*DTOs*) optimizadas para respuesta rápida.
+   * El **Domain Model** rico (con entidades, invariantes y reglas de negocio) se ubica **exclusivamente en el Trip Command Service** (escritura).
+   * El **Trip Query Service** (lectura) no contiene lógica de negocio pesada; maneja únicamente proyecciones desnormalizadas (*DTOs*) orientadas a la respuesta inmediata.
 
-2. **Estrategia de Persistencia y Bases de Datos:**
-   * **Command Side (Escritura): Base de Datos Relacional (SQL / PostgreSQL).**
-     * *Por qué:* Garantiza transacciones **ACID** estrictas. Asegura que la creación de un viaje y la unificación de reservas ocurran de forma atómica y consistente, sin riesgo de datos corruptos.
-     * * Alternativa descartada: Base de datos NoSQL para el Command side.* Se descarta porque la consistencia eventual o la falta de transacciones ACID en el modelo de escritura complicaría enormemente garantizar que reservas concurrentes no se dupliquen o pisen.
-   * **Query Side (Lectura): Base de Datos No Relacional / Documental (ej. MongoDB o Redis).**
-     * *Por qué:* Guarda el itinerario completo como un único documento JSON precalculado por viaje y usuario. Responder una consulta web o móvil no requiere hacer costosos *JOINs* entre tablas relacionales, permitiendo cumplir holgadamente la cota de 800 ms (QA-2/QA-3).
-     * * Alternativa descartada: Base relacional para el Query side.* Se descarta porque bajo una carga de 2 millones de usuarios activos semanales, múltiples *JOINs* concurrentes sobre tablas de vuelos, hoteles y autos degradarían la latencia del panel.
+2. **Estrategia de Persistencia Políglota (Command vs. Query):**
+   * **Command Side (Escritura) → Base Relacional (PostgreSQL):**
+     * *Elegida:* Garantiza transacciones **ACID** estrictas para asegurar que la consolidación del viaje y la unificación de reservas repetidas sean atómicas e íntegras.
+     * *Descartada:* Base NoSQL para escribir, porque carece de transacciones ACID nativas multigranularidad, lo que complicaría evitar condiciones de carrera ante eventos concurrentes.
+   * **Query Side (Lectura) → Base No Relacional / Documental (MongoDB o Redis):**
+     * *Elegida:* Guarda el itinerario como un único documento JSON precalculado por viaje. Las consultas del panel web y móvil se resuelven en `O(1)` por clave sin *JOINs*, cumpliendo holgadamente la cota de 800 ms (QA-2 y QA-3).
+     * *Descartada:* Base relacional para leer, porque múltiples consultas concurrentes con *JOINs* entre tablas de vuelos, hoteles y autos degradarían la latencia del panel bajo picos de carga.
 
-3. **Eventos de Dominio y Topics en Apache Kafka:**
-   * **Topic `ReservationDetected`:** Publicado por el conector de correos y el de APIs de aerolíneas cuando encuentran un pasaje.
-   * **Topic `TripUpdated`:** Publicado por el Command Service en un único topic particionado por `traveler_id`. La clave por usuario garantiza el orden secuencial estricto de los eventos de cada viajero y permite aplicar *log compaction* para reconstruir el estado del viaje.
+3. **Eventos y Topics en Apache Kafka:**
+   * **Topic `ReservationDetected`:** Publicado por el conector de correos y los adaptadores de APIs externas ante nuevas reservas.
+   * **Topic `TripUpdated`:** Publicado por el Command Service en un topic particionado por la clave `traveler_id`, asegurando el orden cronológico estricto de eventos por viajero y permitiendo *log compaction*.
 
-4. **Enfoque Contract-First / Spec-driven (Requerimiento del TPE):**
-   * Todas las APIs REST del sistema se especifican y documentan formalmente con **OpenAPI 3.0 (Swagger)** antes de escribir código.
-   *  Los eventos del bus de mensajería se especifican mediante formatos JSON estándar con sus campos obligatorios (sin           
-  │ herramientas adicionales).
+4. **Documentación de APIs y Eventos:**
+   * **APIs REST:** Expuestas en formato JSON y documentadas interactivamente con **Swagger / OpenAPI** para facilitar la exploración y pruebas del prototipo (`/swagger-ui`).
+   * **Eventos asíncronos:** Mensajes estandarizados en formato JSON con esquemas claros y consistentes.
 
 5. **Táctica de Modificabilidad: Externalizar Configuraciones (*Externalize Configurations*):**
-   * Siguiendo la táctica oficial de la filmina 35, todos los parámetros variables (cadenas de conexión a la base de datos, credenciales y endpoints del broker) se extraen del código y se manejan mediante **variables de entorno**, permitiendo ejecutar el prototipo tanto en desarrollo local como en la nube sin cambiar una sola línea de código.
-
-6. **Estructura Interna de Código (Service Application en cada microservicio):**
-   * **Controllers:** Reciben peticiones HTTP y traducen DTOs.
-   * **Services:** Coordinan las operaciones de negocio.
-   * **Entities (Domain):** Encapsulan las reglas de negocio del viaje.
-   * **Repositories:** Gestionan el acceso a los datos (SQL / NoSQL).
-
----
-
-### 2. Nuevas Preocupaciones Arquitectónicas Generadas (New Concerns), este nivel de detalle técnico revela nuevas tareas para el backlog:
-* **CRN-7 (Testing Unitario e Integración):** Necesidad de implementar pruebas unitarias sobre las entidades de dominio y pruebas de integración para los repositorios de persistencia.
-* **CRN-8 (Documentación y Validación de Contratos):** Mantener sincronizadas las especificaciones OpenAPI y AsyncAPI con las implementaciones reales.
-* **CRN-9 (Configuración de Contenedores para el Prototipo):** Armar los scripts de despliegue (`docker-compose`) con las variables de entorno para levantar el entorno local del prototipo.
+   * Todos los parámetros variables (cadenas de conexión a bases de datos, direcciones de Kafka, puertos y secretos) se desacoplan del código fuente y se inyectan mediante variables de entorno (Filmina 35).
 
 ## Step 6: Sketch de vistas e interfaces identificadas
 
@@ -91,7 +75,7 @@ En este paso definimos la estructura interna del código: el **Modelo de Dominio
 
 ---
 
-### 1. Modelo de Dominio (Domain Model — Filmina 36)
+### 1. Modelo de Dominio 
 
 El modelo de dominio representa los conceptos del negocio de Trotamundos. Se implementa con **entidades ricas** en el *Trip Command Service*, donde la entidad principal `Viaje` contiene la lógica para consolidar y unificar reservas repetidas:
 
