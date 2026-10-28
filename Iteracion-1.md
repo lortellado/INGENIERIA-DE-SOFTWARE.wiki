@@ -210,54 +210,86 @@ Los sistemas reales complejos no adoptan un estilo puro aislado, sino una **comb
 
 >  **Consistencia Eventual:** La combinación de Microservicios con Publish-Subscribe (CQRS) implica que el modelo de lectura no se actualiza instantáneamente en la misma transacción física que la ingesta. Este compromiso es aceptable y seguro porque el driver de rendimiento tolera hasta 5 minutos de frescura (QA-1), mientras que la disponibilidad (QA-4) y la absorción de picos (QA-5) son innegociables.
 
-## Step 5: Instanciación
-
-En este paso se bajan los conceptos abstractos a decisiones tecnológicas concretas, asignando responsabilidades específicas y estableciendo los mecanismos de comunicación e interfaces preliminares:
-
-### 1. Componentes de Software e Instanciación Tecnológica
-
-1. **Clientes de Presentación (Application Tier — CON-1):**
-   * **Web Client (RIA):** SPA desarrollada en **React / Angular**, servida estáticamente mediante una CDN global con almacenamiento en caché (táctica: *Maintain multiple copies of data*).
-   * **Mobile Client:** Aplicación móvil híbrida/nativa (**React Native / Flutter**) que interactúa directamente con APIs nativas del dispositivo móvil para geolocalización por GPS (QA-11) y almacenamiento local seguro de tokens de sesión.
-
-2. **Perímetro de Entrada (API Tier — Táctica: *Use an intermediary / Limit access*):**
-   * **API Gateway gestionado (ej. Kong / AWS API Gateway):** Punto único de entrada perimetral con terminación TLS 1.3. Se encarga del enrutamiento de peticiones, balanceo de carga, limitación de tasa (*rate limiting*) y validación de tokens de sesión (JWT) antes de reenviar el tráfico a la red privada.
-
-3. **Gestión de Identidad y Seguridad (Táctica: *Authenticate actors, Limit exposure*):**
-   * **Identity Provider gestionado (IdP - ej. Keycloak / AWS Cognito / Auth0):** Administra el ciclo de vida de usuarios, credenciales y emisión de tokens firmados (JWT) con scopes de autorización.
-   * **Secret Store Cifrado (ej. HashiCorp Vault / AWS Secrets Manager):** Bóveda dedicada para la custodia segura de *refresh tokens* y credenciales de acceso a casillas de correo personales (QA-6, CRN-4). El acceso está restringido por políticas IAM estrictas y los datos se cifran en reposo mediante AES-256.
-
-4. **Servicios de Negocio (Product Services Tier — Microservicios en Contenedores):**
-   * **Email Ingestion Service (Worker asíncrono - Command Side):** Responsable exclusivo de interactuar con proveedores de correo (Gmail API, Microsoft Graph vía OAuth 2.0). Sondea o recibe webhooks, extrae reservas de los correos y publica eventos. Es el **único** componente con permisos para consultar el *Secret Store*.
-   * **Provider Integration Service (Adapter/Wrapper - Command Side):** Servicio que implementa la táctica *Tailor interface (Wrapper)* para interactuar mediante APIs estándar con aerolíneas, hoteles y rentadoras (CON-2). Normaliza mensajes heterogéneos y emite eventos de actualización externa.
-   * **Trip Management Service (Command Side):** Fuente de verdad transaccional para la consolidación de viajes. Resuelve la deduplicación de reservas, la agrupación de reservas por viaje, la carga manual (UC3) y el archivado automático (UC5). Persiste en la base de datos de escritura y publica eventos de cambio.
-   * **Trip Query Service (Read Side — Táctica: *Active redundancy*):** Servicio optimizado exclusivamente para lecturas masivas del dashboard. Consume eventos para actualizar vistas materializadas en memoria y responde consultas de usuarios en < 800 ms (QA-2/QA-3). Se despliega con múltiples réplicas activas detrás de balanceadores.
-   * **Analytics Ingestion Service:** Servicio desacoplado que consume eventos del bus y los transforma para alimentar el almacén analítico, aislando las consultas pesadas del equipo de datos (CRN-2).
-
-5. **Backbone de Comunicación y Eventos (Táctica: *Manage work requests*):**
-   * **Apache Kafka (Event Bus distribuido):** Actúa como registro inmutable de eventos (*distributed commit log*). Los tópicos clave (`ReservationDetected`, `TripUpdated`) utilizan particionamiento por `traveler_id` para garantizar orden estricto de eventos por usuario y permiten *log compaction* para reconstrucción de estado.
-
-6. **Persistencia Políglota (Data Tier):**
-   * **Command Database (DB de Escritura):** Base de datos relacional (**PostgreSQL**) con soporte transaccional ACID estricto para garantizar consistencia en la creación y consolidación de itinerarios.
-   * **Read Database (DB de Lectura):** Base de datos documental / clave-valor (**MongoDB / Redis**) desnormalizada por viaje y usuario, optimizada para lecturas de baja latencia con réplicas de lectura.
-   * **Analytical Store (Almacén de Datos):** Base de datos analítica columnar (**ClickHouse / Snowflake**) para consultas masivas de monetización del equipo de datos (CRN-2).
-
-7. **Infraestructura y Despliegue:**
-   * Contenedores **Docker** orquestados mediante **Kubernetes** en subredes privadas (VPC) desplegados en múltiples zonas de disponibilidad (**Multi-AZ**) para garantizar el SLA de uptime del 99,988 % (QA-4).
-
----
-
-### 2. Relaciones de Comunicación e Interfaces Preliminares
-* **Clientes → API Gateway:** Sincrónico vía **HTTPS / REST + JSON**. Tokens JWT en el header `Authorization: Bearer <token>`.
-* **API Gateway → Microservicios:** Sincrónico vía **REST / HTTP privado** o **gRPC** de alto rendimiento dentro de la red interna.
-* **Microservicios entre sí (Command → Query / Analítica):** Asincrónico desacoplado mediante eventos serializados en **JSON / Avro / Protobuf** sobre topics de **Apache Kafka**.
-* **Email Ingestion → Proveedores de Correo:** Sincrónico/Asíncrono vía **OAuth 2.0 + REST APIs (Google/Microsoft)** y webhooks push.
-* **Provider Integration → Aerolíneas/Hoteles:** Sincrónico vía **APIs estándar REST / SOAP** de los proveedores.
-
----
-
-### 3. Nuevas Preocupaciones Arquitectónicas Generadas (New Concerns)
-Siguiendo la metodología ADD (Filmina 30), las decisiones de instanciación revelan nuevos desafíos técnicos que entran al backlog:
-* **CRN-5 (Consistencia eventual e idempotencia):** Mecanismos para procesar eventos duplicados (at-least-once delivery) y deduplicar reservas que lleguen simultáneamente por correo y por API externa.
-* **CRN-6 (Spec-driven contracts):** Formalización de especificaciones de contratos antes de la implementación: OpenAPI 3.0 para REST y AsyncAPI para eventos de Kafka.
-* **CRN-7 (Observabilidad y trazabilidad distribuida):** Necesidad de correlacionar trazas (*Distributed Tracing* con OpenTelemetry) para auditar y verificar que las actualizaciones externas impacten en < 5 minutos (QA-1) y monitorear el SLA de disponibilidad (QA-4).
+ ## Step 5: Instanciación                                                                                                      
+                                                                                                                                  
+    En este paso adaptamos los conceptos de diseño a componentes de software con responsabilidades concretas, tecnologías estándar
+  e interfaces preliminares de comunicación:                                                                                      
+                                                                                                                                  
+    ---                                                                                                                           
+                                                                                                                                  
+    ### 1. Componentes de Software y Asignación de Responsabilidades                                                              
+                                                                                                                                  
+    #### A. Nivel de Clientes (Application Tier — Restricción CON-1)                                                              
+    * **Cliente Web (Rich Internet Application):** Aplicación que corre en el navegador del usuario. Carga una sola vez la        
+  interfaz y a partir de allí consulta datos al servidor sin recargar toda la página.                                             
+    * **Cliente Móvil:** Aplicación para smartphones. Presenta el panel de viajes optimizado para pantallas pequeñas y consume    
+  directamente el sensor **GPS del dispositivo** para ubicar al viajero en el mapa de su itinerario (QA-11).                      
+    * *Ambos clientes se comunican exclusivamente con el sistema mediante peticiones web seguras (HTTPS).*                        
+                                                                                                                                  
+    #### B. Nivel Perimetral y de Seguridad (API Tier — Táctica: Use an intermediary / Limit access)                              
+    * **API Gateway (El punto único de acceso):** Único intermediario expuesto a internet. Recibe las conexiones públicas con     
+  cifrado **TLS (HTTPS)**, verifica que el usuario esté autenticado mediante un token de sesión (**JWT**) y redirige el tráfico   
+  hacia la red privada donde corren los microservicios.                                                                           
+    * **Servicio de Identidad y Autenticación (Identity Service):** Componente dedicado a gestionar las cuentas de usuario,       
+  verificar contraseñas y emitir los tokens de sesión digitales (JWT) que los clientes presentan en cada consulta.                
+    * **Bóveda de Secretos (Secret Store — Táctica: Encrypt data / Limit access):** Almacén seguro con cifrado en disco (**AES**) 
+  para custodiar los permisos y tokens de acceso a las casillas de correo de los usuarios (QA-6, CRN-4). Ningún servicio general  
+  tiene acceso a esta bóveda.                                                                                                     
+                                                                                                                                  
+    #### C. Nivel de Servicios de Negocio (Product Services Tier — Contenedores en Red Privada)                                   
+    * **Servicio de Ingesta de Correos (Email Ingestion Service):** Worker asíncrono. Lee las casillas de correo que el usuario   
+  autorizó explícitamente mediante OAuth (CON-5), detecta correos de reservas, extrae sus datos y publica eventos en el bus. Es el
+  **único** componente con permisos para consultar la Bóveda de Secretos.                                                         
+    * **Servicio de Integración con Terceros (Provider Integration Service):** Actúa como adaptador (**Wrapper**) para conectarse 
+  con las APIs externas estándar de aerolíneas, hoteles y transportes (CON-2). Traduce los mensajes de los proveedores a un       
+  formato común y emite eventos en el bus.
+    * **Servicio de Viajes - Escritura (Trip Command Service):** Fuente de verdad del sistema. Valida las reglas de negocio,      
+  agrupa las reservas en viajes, resuelve la deduplicación de reservas repetidas, gestiona altas manuales (UC3) y archiva viajes  
+  completados (UC5). Guarda los datos en la base transaccional y emite avisos de cambios.
+    * **Servicio de Viajes - Lectura (Trip Query Service — Táctica: Active redundancy):** Modelo de lectura optimizado para       
+  velocidad. Mantiene en memoria y en una base de lectura rápida los datos del itinerario para responder al panel web/móvil en    
+  menos de 800 ms (QA-2, QA-3). Corre con múltiples copias activas para que si una falla, otra responda de inmediato (QA-4).      
+    * **Servicio de Ingesta Analítica (Analytics Ingestion Service):** Escucha los eventos del bus y los vuelca en un almacén de  
+  datos separado para que el equipo de datos haga análisis estadísticos y monetización sin afectar el panel de los usuarios (CRN- 
+  2).
+  
+    #### D. Nivel de Comunicación Asíncrona (Táctica: Manage work requests)
+    * **Bus de Eventos (Event Bus — ej. Apache Kafka):** Canal central de mensajería asíncrona bajo el estilo *Publish-Subscribe*.
+  Funciona como una cinta transportadora que desacopla a los servicios, ordenando los eventos por usuario (`traveler_id`) y       
+  actuando como colchón (cola) para absorber picos masivos de carga sin saturar a los receptores (QA-5).
+  
+    #### E. Nivel de Datos (Data Tier — Persistencia Políglota)
+    * **Base de Datos de Escritura:** Motor relacional (SQL) para garantizar consistencia transaccional estricta (ACID) en la     
+  creación y modificación de viajes.
+    * **Base de Datos de Lectura:** Motor optimizado para consultas rápidas de lectura (clave-valor / documental), con los        
+  itinerarios ya armados y listos para servir.
+    * **Almacén Analítico:** Base de datos orientada a estadísticas masivas para el equipo de datos.
+  
+    #### F. Despliegue e Infraestructura
+    * Todos los servicios se empaquetan en **contenedores (Docker)** para garantizar que corran de forma idéntica en cualquier    
+  servidor, distribuidos en múltiples centros de datos / zonas de disponibilidad (**Multi-AZ**) para tolerar caídas físicas de    
+  máquinas sin cortar el servicio (SLA 99,988 % de QA-4).
+  
+    ---
+  
+    ### 2. Relaciones de Comunicación e Interfaces Preliminares
+    * **Clientes → API Gateway:** Sincrónico vía HTTPS / REST con token de sesión en la cabecera.
+    * **API Gateway → Servicios internos:** Sincrónico por red privada protegida.
+    * **Servicios de Ingesta y Negocio entre sí:** Asincrónico mediante eventos (`ReservaDetectada`, `ViajeActualizado`) a través 
+  del Bus de Eventos.
+    * **Servicio de Correo → Proveedores externos:** Conexión segura OAuth con permisos mínimos de lectura (CON-5).
+  
+    > **Nota metodológica (Kazman / Filmina 27):** En esta etapa de la Iteración 1 todavía es temprano para definir interfaces en 
+  detalle (endpoints exactos o esquemas de campos); los contratos formales se especificarán en la Iteración 2 bajo el enfoque     
+  *Spec-driven*.
+  
+    ---
+  
+    ### 3. Nuevas Preocupaciones Arquitectónicas Detectadas (New Concerns)
+    Siguiendo la metodología ADD (Filmina 30), el diseño genera nuevos desafíos técnicos para el backlog:
+    * **CRN-5 (Definición de Contratos):** Necesidad de redactar contratos de interfaz formales (OpenAPI para REST y AsyncAPI para
+  el bus de eventos) antes de construir el prototipo.
+    * **CRN-6 (Deduplicación y Consistencia Eventual):** Mecanismos para evitar registrar reservas duplicadas si un mismo viaje   
+  llega tanto por correo como por la API de la aerolínea.
+    * **CRN-7 (Observabilidad y Monitoreo):** Tácticas para auditar y monitorear los tiempos de procesamiento para verificar      
+  empíricamente que las actualizaciones demoren menos de 5 minutos (QA-1) y la disponibilidad se mantenga en 99,988 % (QA-4).  
