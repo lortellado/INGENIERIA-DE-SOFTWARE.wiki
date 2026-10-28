@@ -78,7 +78,7 @@ El 100 % de los elementos anteriores ingresa al *design backlog* en la columna *
 
 ---
 
-### 2. Fundamento Metodológico (Roadmap Greenfield — Kazman Cap. 4 / Filmina 9)
+### 2. Fundamento Metodológico
 
 En sistemas *greenfield* dentro de un dominio maduro, el método ADD prescribe que la primera iteración no debe intentar resolver casos de uso específicos ni implementar lógica de negocio, sino **definir el esqueleto arquitectónico macro** (Reference Architecture + Deployment Patterns).
 
@@ -123,34 +123,31 @@ Siguiendo la disciplina estricta de ADD, se explicita qué requerimientos del ba
 * **Segunda Entrega:**
   * Requerimientos funcionales avanzados (Módulo de Recomendación con human-in-the-loop o Asistente Virtual / Chatbot).
 
- ## Step 3: Elementos a refinar
-  
-    ### 1. Elemento Seleccionado
-    * **Elemento a refinar:** El sistema **Trotamundos completo** (visto como la caja negra delimitada en el Diagrama de Contexto).
-  
-    ---
-  
-    ### 2. Tipo de Refinamiento
-    * **Tipo:** **Descomposición (*Decomposition* top-down).**
-  
-    ---
-  
-    ### 3. Justificación Metodológica 
-    Al tratarse de la primera iteración de un sistema *greenfield*, todavía no existen componentes internos ni módulos definidos. 
-  El punto de partida metodológico es la frontera exterior del sistema frente a sus actores externos.
-  
-    La técnica de **descomposición top-down** permite particionar esta caja negra en subsistemas de grano grueso orientados a     
-  responsabilidades bien diferenciadas (*high cohesion*) y con acoplamiento débil (*loose coupling*), atendiendo las interacciones
-  con cada actor del contexto:
-  
-    1. **Viajeros (Web y Móvil):** Clientes remotos que acceden a través de redes públicas no confiables.
-    2. **Proveedores de Correo (Google, Microsoft, IMAP):** Extracción asíncrona y segura de reservas mediante OAuth y APIs de    
-  correo.
-    3. **Sistemas de Terceros (GDS, aerolíneas, hoteles, rentadoras):** Ingesta y sincronización de cambios a través de APIs      
-  estándar externas.
-    4. **Agencia de Viajes Preferida:** Integración de soporte y resolución de reclamos.
-    5. **Redes Sociales:** Puntos de integración para compartir itinerarios.
-    6. **Equipo de Datos (Analítica):** Consumidor masivo de eventos para analítica pesada y monetización.
-  
-    > El objetivo de la descomposición en esta iteración es definir los límites macro entre estos subsistemas para que la falla o 
-  lentitud de uno jamás comprometa la disponibilidad del otro.
+## Step 3: Elementos a refinar
+
+### 1. Elemento Seleccionado
+
+* **Elemento a refinar:** El sistema **Trotamundos completo** (visto como la caja negra delimitada en el Diagrama de Contexto).
+
+---
+
+### 2. Tipo de Refinamiento
+
+* **Tipo:** **Descomposición (*Decomposition* top-down).**
+
+---
+
+### 3. Justificación Metodológica (Kazman Cap. 4 / Filminas 7 y 21)
+
+Al tratarse de la primera iteración de un sistema *greenfield*, todavía no existen componentes internos ni módulos definidos. El punto de partida metodológico es la frontera exterior del sistema frente a sus actores externos.
+
+La técnica de **descomposición top-down** permite particionar esta caja negra en subsistemas de grano grueso orientados a responsabilidades bien diferenciadas (*high cohesion*) y con acoplamiento débil (*loose coupling*), atendiendo las interacciones con cada actor del contexto:
+
+1. **Viajeros (Web y Móvil):** Clientes remotos que acceden a través de redes públicas no confiables.
+2. **Proveedores de Correo (Google, Microsoft, IMAP):** Extracción asíncrona y segura de reservas mediante OAuth y APIs de correo.
+3. **Sistemas de Terceros (GDS, aerolíneas, hoteles, rentadoras):** Ingesta y sincronización de cambios a través de APIs estándar externas.
+4. **Agencia de Viajes Preferida:** Integración de soporte y resolución de reclamos.
+5. **Redes Sociales:** Puntos de integración para compartir itinerarios.
+6. **Equipo de Datos (Analítica):** Consumidor masivo de eventos para analítica pesada y monetización.
+
+> El objetivo de la descomposición en esta iteración es definir los límites macro entre estos subsistemas para que la falla o lentitud de uno jamás comprometa la disponibilidad del otro.
