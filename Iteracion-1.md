@@ -277,79 +277,72 @@ La vista C&C modela los elementos en tiempo de ejecución, sus vías de comunica
 ```mermaid
 flowchart TD
     subgraph CLIENTS [" Application Tier (Clientes Públicos) "]
-        WEB["«client app»<br/>Front-End Web (RIA)"]
-        MOB["«client app»<br/>Front-End Móvil (GPS)"]
+        WEB["Front-End Web (RIA)"]
+        MOB["Front-End Móvil (GPS)"]
     end
 
     subgraph PERIMETER [" API Tier (Perímetro Seguro) "]
-        GW["«gateway»<br/>API Gateway"]
-        IDP["«identity service»<br/>Identity Provider"]
+        GW["API Gateway"]
+        IDP["Identity Provider"]
     end
 
     subgraph BACKEND [" Product Services Tier (Red Privada) "]
         direction TB
 
         subgraph INGESTION [" Servicios de Ingesta "]
-            EML["«microservice»<br/>Email Ingestion"]
-            PRV["«microservice»<br/>Provider Integration"]
+            EML["Email Ingestion"]
+            PRV["Provider Integration"]
         end
 
         subgraph CORE [" Servicios de Negocio y Consulta "]
-            CMD["«microservice»<br/>Trip Command"]
-            QRY["«microservice»<br/>Trip Query (Active Redundancy)"]
-            ANA["«microservice»<br/>Analytics Ingestion"]
+            CMD["Trip Command"]
+            QRY["Trip Query (Active Redundancy)"]
+            ANA["Analytics Ingestion"]
         end
 
-        BUS{{"«event bus»<br/>Apache Kafka"}}
+        BUS{{"Apache Kafka Event Bus"}}
     end
 
     subgraph DATA [" Data Tier (Persistencia Políglota) "]
-        WDB[("«data store»<br/>Command DB (SQL)")]
-        RDB[("«data store»<br/>Read DB / Cache")]
-        SEC[("«data store»<br/>Secret Store (Cifrado)")]
-        DW[("«data store»<br/>Almacén Analítico")]
+        WDB[("Command DB (SQL)")]
+        RDB[("Read DB / Cache")]
+        SEC[("Secret Store (Cifrado)")]
+        DW[("Almacén Analítico")]
     end
 
     subgraph EXTERNAL [" Sistemas Externos "]
-        MAIL["«external system»<br/>Proveedores de Correo"]
-        EXT["«external system»<br/>APIs Aerolíneas/Hoteles"]
-        DATA_TEAM["«stakeholder»<br/>Equipo de Datos"]
+        MAIL["Proveedores de Correo"]
+        EXT["APIs Aerolíneas/Hoteles"]
+        DATA_TEAM["Equipo de Datos"]
     end
 
-    %% Conexiones Cliente -> Gateway
     WEB -->|"HTTPS + JWT"| GW
     MOB -->|"HTTPS + JWT"| GW
     GW -.->|"Valida token"| IDP
 
-    %% Conexiones Gateway -> Servicios Internos
     GW -->|"Commands (REST)"| CMD
     GW -->|"Queries (REST)"| QRY
 
-    %% Ingesta externa
     EML <-->|"OAuth (Lectura)"| MAIL
     EML -->|"Lee tokens"| SEC
     PRV <-->|"APIs estándar"| EXT
 
-    %% Publicación de eventos al bus
     EML ==>|"ReservaDetectada"| BUS
     PRV ==>|"ActualizacionExterna"| BUS
     CMD ==>|"ViajeActualizado"| BUS
 
-    %% Suscripciones al bus
     BUS ==>|"Eventos de Ingesta"| CMD
     BUS ==>|"ViajeActualizado"| QRY
     BUS ==>|"ViajeActualizado"| ANA
 
-    %% Persistencia
     CMD --> WDB
     QRY --> RDB
     ANA --> DW
     DATA_TEAM --> DW
-
-
+```
 #### Leyenda de la Vista C&C:
 
-* **Elementos:** Rectángulos con estereotipos («client app», «gateway», «microservice», «event bus», «data store», «external system»).
+* **Elementos:** Nodos organizados por capas de arquitectura.
 * **Línea simple (`-->`):** Conector síncrono Request-Response (HTTPS / REST).
 * **Línea gruesa (`==>`):** Conector asíncrono Publish-Subscribe a través del Event Bus.
 * **Línea punteada (`-.->`):** Validación de token de seguridad.
@@ -360,7 +353,7 @@ flowchart TD
   Cliente → API Gateway (valida token con IdP) → Trip Query → Read DB / Cache.
   Es directo y de altísima velocidad (< 800 ms), totalmente desacoplado de la ingesta.
 * **Write Path (Camino de Ingesta Asíncrona — QA-1 / QA-4):**
-  Email / API Externa → Ingestion Service $\Rightarrow$ Event Bus $\Rightarrow$ Trip Command → Command DB $\Rightarrow$ Event Bus $\Rightarrow$ Trip Query (actualiza Read DB) y Analytics Ingestion (actualiza DW).
+  Email / API Externa → Ingestion Service ⇒ Event Bus ⇒ Trip Command → Command DB ⇒ Event Bus ⇒ Trip Query (actualiza Read DB) y Analytics Ingestion (actualiza DW).
   Si la base de escritura o un conector externo se satura, el broker retiene los mensajes y el panel de lectura sigue respondiendo sin interrupciones.
 
 ---
@@ -381,4 +374,3 @@ flowchart TD
 | **Event Bus (Apache Kafka)** | Colchón asíncrono para absorción de picos y desacoplamiento temporal de eventos. | Táctica: Manage work requests (Escalabilidad QA-5 y Resiliencia CRN-3). |
 
 > **Por qué importa:** Cada elemento tiene una responsabilidad única y bien delimitada (High Cohesion), desacoplada de los demás (Low Coupling), lo que evita la deuda técnica y garantiza que una falla en la ingesta jamás tumbe el panel de lectura.
-
