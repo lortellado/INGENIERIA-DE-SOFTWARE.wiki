@@ -69,15 +69,9 @@ En este paso bajamos los conceptos teóricos a decisiones técnicas concretas pa
 5. **Táctica de Modificabilidad: Externalizar Configuraciones (*Externalize Configurations*):**
    * Todos los parámetros variables (cadenas de conexión a bases de datos, direcciones de Kafka, puertos y secretos) se desacoplan del código fuente y se inyectan mediante variables de entorno (Filmina 35).
 
-## Step 6: Sketch de vistas e interfaces identificadas
+## Step 6: Vistas e interfaces identificadas
 
-En este paso definimos la estructura interna del código: el **Modelo de Dominio** (clases del negocio), la **Vista de Módulos** en capas (arquitectura de carpetas y componentes) y el **Diagrama de Secuencia** que muestra cómo interactúan las clases ante un caso de uso real.
-
----
-
-### 1. Modelo de Dominio 
-
-El modelo de dominio representa los conceptos del negocio de Trotamundos. Se implementa con **entidades ricas** en el *Trip Command Service*, donde la entidad principal `Viaje` contiene la lógica para consolidar y unificar reservas repetidas:
+### 1. Modelo de Dominio (Domain Model — Filmina 36)
 
 ```mermaid
 classDiagram
@@ -89,6 +83,7 @@ classDiagram
 
     class Viaje {
         +UUID id
+        +UUID viajeroId
         +String nombre
         +Date fechaInicio
         +Date fechaFin
@@ -105,6 +100,7 @@ classDiagram
         +String proveedor
         +EstadoReserva estado
         +FuenteReserva fuente
+        +DateTime fechaCreacion
         +esMismaReserva(Reserva otra)
     }
 
@@ -146,20 +142,16 @@ classDiagram
 
     Viajero "1" --> "*" Viaje : es titular de
     Viaje "1" *-- "*" Reserva : contiene
-    Reserva <|-- ReservaVuelo : hereda
-    Reserva <|-- ReservaAlojamiento : hereda
-    Reserva <|-- ReservaTransporte : hereda
+    Reserva <|-- ReservaVuelo : especializa
+    Reserva <|-- ReservaAlojamiento : especializa
+    Reserva <|-- ReservaTransporte : especializa
     Viaje ..> EstadoViaje : usa
-    Reserva ..> FuenteReserva : proviene de
+    Reserva ..> FuenteReserva : clasifica por
 ```
-
-* **Por qué importa:** La clase `Viaje` es el agregador raíz (*Aggregate Root*). Cuando llega un pasaje nuevo, el viaje revisa si ya existe una reserva con el mismo código `codigoConfirmacionPNR` (mediante el método `esMismaReserva`) y la actualiza en vez de duplicarla.
 
 ---
 
-### 2. Vista de Módulos del Trip Command Service (Capas de la Service Application — Filmina 37)
-
-Siguiendo la arquitectura de referencia *Service Application*, el código del servicio de escritura se divide en capas estrictas:
+### 2. Vista de Módulos (Capas de la *Service Application* — Filmina 37)
 
 ```mermaid
 flowchart TD
@@ -170,45 +162,40 @@ flowchart TD
     end
 
     subgraph BUSINESS_LAYER [" 2. Capa de Negocio (Business Layer) "]
-        SRV["«service»<br/>TripService<br/>(Coordina la lógica)"]
-        DOM["«entities»<br/>Domain Model<br/>(Viaje, Reserva, etc.)"]
-        PUB["«event publisher»<br/>TripEventPublisher<br/>(Publica en Kafka)"]
+        SRV["«service»<br/>TripService<br/>(Coordinador de Aplicación)"]
+        DOM["«entities»<br/>Domain Model<br/>(Viaje, Reserva, Reglas)"]
+        PUB["«event publisher»<br/>TripEventPublisher<br/>(Emisor de Eventos)"]
     end
 
     subgraph DATA_LAYER [" 3. Capa de Datos (Data Layer) "]
-        REP["«repository»<br/>TripRepository<br/>(Interfaz de persistencia)"]
-        SQL[("Base de Datos Relacional<br/>(SQL)")]
+        REP["«repository»<br/>TripRepository<br/>(Interfaz de Persistencia)"]
+        SQL[("Base de Datos Relacional<br/>(PostgreSQL - ACID)")]
     end
 
     subgraph CONFIG [" Configuración "]
         CFG["«config»<br/>EnvironmentConfig<br/>(Variables de entorno)"]
     end
 
-    %% Relaciones entre capas
-    CTRL -->|"usa DTOs"| DTO
+    CTRL -->|"mapea a"| DTO
     CTRL -->|"invoca"| SRV
     CONS -->|"deserializa y llama"| SRV
     SRV -->|"aplica reglas en"| DOM
-    SRV -->|"guarda / busca en"| REP
-    SRV -->|"emite cambios con"| PUB
-    REP -->|"SQL transaccional"| SQL
+    SRV -->|"persiste mediante"| REP
+    SRV -->|"notifica cambios con"| PUB
+    REP -->|"consultas SQL"| SQL
     PUB -->|"Publica en topic"| KAFKA{{"Kafka: TripUpdated"}}
-    CFG -.->|"inyecta configuración a"| REP
-    CFG -.->|"inyecta configuración a"| PUB
+    CFG -.->|"inyecta configuración"| REP
+    CFG -.->|"inyecta configuración"| PUB
 ```
-
-* **Estructura limpia:** Los controladores y consumidores no tienen lógica SQL ni tocan tablas; solo coordinan peticiones hacia el `TripService`.
 
 ---
 
-### 3. Diagrama de Secuencia: Consolidación de Reserva Automática 
-
-Este diagrama modela el flujo exacto cuando llega una reserva por correo (UC1) o por API externa (UC9):
+### 3. Diagrama de Secuencia: Consolidación Automática de Reservas (Filmina 39)
 
 ```mermaid
 sequenceDiagram
     autonumber
-    actor Bus as Kafka (Topic: ReservationDetected)
+    actor BusIn as Kafka (Topic: ReservationDetected)
     participant Cons as ReservationEventsConsumer
     participant Srv as TripService
     participant Rep as TripRepository
@@ -216,35 +203,34 @@ sequenceDiagram
     participant Pub as TripEventPublisher
     actor BusOut as Kafka (Topic: TripUpdated)
 
-    Bus->>Cons: Mensaje JSON de reserva detectada
+    BusIn->>Cons: Mensaje JSON de reserva detectada
     Cons->>Srv: procesarReservaDetectada(reservaDTO)
     Srv->>Rep: buscarViajePorFechas(viajeroId, fechas)
-    Rep-->>Srv: instancia de Viaje (o crea nuevo)
+    Rep-->>Srv: instancia de Viaje existente (o crea nueva instancia)
 
     Srv->>Ent: agregarOActualizarReserva(nuevaReserva)
-    Note over Ent: Verifica si existe el PNR.<br/>Si existe, actualiza.<br/>Si no, agrega al listado.
+    Note over Ent: Aplica regla de negocio (CRN-6):<br/>Compara código PNR.<br/>Si ya existe, actualiza datos.<br/>Si es nueva, la incorpora al itinerario.
 
     Srv->>Rep: guardarViaje(viajeModificado)
-    Rep-->>Srv: Confirmación de guardado SQL (ACID)
+    Rep-->>Srv: Confirmación transaccional SQL (ACID)
 
     Srv->>Pub: publicarViajeActualizado(viajeId, travelerId)
-    Pub->>BusOut: Enviar evento "TripUpdated" (Key: travelerId)
+    Pub->>BusOut: Emite evento "TripUpdated" (Partition Key: travelerId)
 ```
 
 ---
 
-### 4. Interfaces Identificadas 
+### 4. Interfaces Identificadas (Filmina 40)
 
-Siguiendo el enfoque Spec-driven, las interfaces formales derivadas de esta iteración son:
-
-| Elemento | Método / Endpoint | Descripción y Códigos de Respuesta |
-|---|---|---|
-| `TripCommandController` (API Externa REST) | `POST /v1/viajes` | Crea un viaje manualmente (UC3). Retorna `201 Created` con el ID del viaje o `400 Bad Request`. |
-| `TripCommandController` (API Externa REST) | `POST /v1/viajes/{id}/reservas` | Agrega una reserva manual al viaje (UC3). Retorna `200 OK` o `404 Not Found`. |
-| `TripQueryController` (API Externa REST) | `GET /v1/viajes/{id}` | Devuelve el itinerario consolidado para la web o móvil en < 800 ms (UC4). Retorna `200 OK` con JSON del viaje. |
-| `TripService` (Interfaz Interna) | `procesarReservaDetectada(reservaDTO)` | Orquesta la búsqueda del viaje, la unificación de reservas repetidas y la persistencia transaccional. |
-| `Viaje` (Método de Dominio) | `agregarOActualizarReserva(reserva)` | Regla de negocio pura: compara códigos PNR para unificar reservas repetidas sin duplicar. |
-| Topic Kafka (Evento de Salida) | `TripUpdatedEvent` | Evento emitido al bus con payload JSON y clave `traveler_id` para actualizar el modelo de lectura. |
+| Elemento | Interfaz / Endpoint | Tipo | Descripción |
+|---|---|---|---|
+| `TripCommandController` | `POST /v1/viajes` | REST Externa | Crea un viaje manualmente. Retorna `201 Created` o `400 Bad Request`. |
+| `TripCommandController` | `POST /v1/viajes/{id}/reservas` | REST Externa | Agrega reserva manual al viaje (UC3). Retorna `200 OK` o `404 Not Found`. |
+| `TripQueryController` | `GET /v1/viajes/{id}` | REST Externa | Consulta del itinerario consolidado (< 800 ms) (UC4). Retorna `200 OK` con JSON optimizado. |
+| `ReservationEventsConsumer` | `onMessage(ReservationDetectedEvent)` | Evento Asíncrono | Consume reservas detectadas por workers de correo y adaptadores. |
+| `TripService` | `procesarReservaDetectada(ReservaDTO)` | Método Interno | Orquesta búsqueda del viaje, llamada al dominio y persistencia. |
+| `Viaje` (Entidad) | `agregarOActualizarReserva(Reserva)` | Método de Dominio | Unifica reservas repetidas por PNR (CRN-6). |
+| `TripEventPublisher` | `publicarViajeActualizado(UUID, UUID)` | Evento Asíncrono | Emite `TripUpdated` particionado por `traveler_id`. |
 
 ## Step 7: Análisis y Design Kanban
 
