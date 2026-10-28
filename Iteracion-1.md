@@ -358,7 +358,7 @@ flowchart TD
 
 ---
 
-### 2. Tabla de Asignación de Responsabilidades (Filmina 29)
+### 2. Tabla de Asignación de Responsabilidades 
 
 | Elemento | Responsabilidad Principal | Táctica / Justificación Arquitectónica |
 | :--- | :--- | :--- |
@@ -379,39 +379,31 @@ flowchart TD
 
 ## Step 7: Análisis y Design Kanban
 
-En este paso final de la iteración revisamos críticamente si se cumplió el objetivo propuesto, actualizamos el estado de los requerimientos en el tablero *Design Kanban* e identificamos nuevos desafíos técnicos que alimentarán las próximas iteraciones.
+### 1. Revisión del Objetivo y Alcance de la Iteración
+
+* **¿Se cumplió el Iteration Goal?** **SÍ.** Se definieron con precisión las estructuras internas de software para los microservicios principales: el **Modelo de Dominio** con entidades ricas (encabezado por la clase `Viaje`), la arquitectura en capas (**Service Application**: Controller → Service → Repository) y los contratos de las APIs REST documentados con **Swagger / OpenAPI**.
+* **Hito de la Iteración (Milestone MVP — Filmina 42):** **El diseño arquitectónico ya es suficiente para construir el prototipo ejecutable (MVP).** Con los controladores, las entidades de dominio y el diagrama de secuencia definidos, el equipo tiene todo lo necesario para implementar el camino vertical básico: recibir un correo/API simulado, consolidar el viaje en la base relacional, emitir el evento a Kafka y servir el itinerario consolidado a través del endpoint `GET /v1/viajes/{id}`.
 
 ---
 
-### 1. Revisión del Objetivo y Propósito del Diseño
+### 2. Estado Actualizado del Design Kanban 
 
-* **¿Se cumplió el Iteration Goal (CRN-1)?**
-  **SÍ.** Se definió la macro-estructura del sistema mediante una arquitectura heterogénea (Multi-tier en presentación, microservicios en lógica de negocio y bus de eventos para ingesta). Se establecieron los límites de los subsistemas, las responsabilidades de cada componente y los mecanismos de comunicación en la vista C&C.
-* **¿Se cumplió el Design Purpose?**
-  **SÍ.** Quedaron fijadas las bases estructurales más costosas de cambiar, aislando los caminos críticos para proteger la disponibilidad (QA-4), la escalabilidad (QA-5) y la seguridad de las credenciales (QA-6).
-* **¿Se verificaron las medidas de respuesta numéricas?**
-  **No todavía.** En la Iteración 1 se definieron las estructuras para hacerlas posibles (por ejemplo, separar lectura de escritura). La verificación empírica de latencias exactas (< 800 ms) y tolerancia a fallas se aborda con tácticas finas en las iteraciones siguientes y en las pruebas del prototipo.
-
----
-
-### 2. Estado del Design Kanban
-
-El progreso del backlog tras la Iteración 1 queda reflejado en las tres columnas:
+El tablero de seguimiento de requerimientos tras la Iteración 2 queda estructurado de la siguiente forma:
 
 | Not Yet Addressed (Aún no abordados) | Partially Addressed (Parcialmente abordados) | Completely Addressed (Completamente abordados) |
-| :--- | :--- | :--- |
-| **UC2** (Filtrar remitentes)<br>**UC3** (Gestión manual)<br>**UC5** (Archivar viajes)<br>**UC6** (Agencia preferida)<br>**UC7** (Compartir itinerario)<br>**UC8** (Consultas de analítica)<br>**QA-2** (Latencia web < 800 ms)<br>**QA-3** (Latencia móvil < 1,4 s)<br>**QA-7** (Seguridad itinerarios)<br>**QA-8** (Interoperabilidad APIs)<br>**QA-9** (Nuevos transportes)<br>**QA-10** (Multirregión fino)<br>**QA-11** (Usabilidad GPS)<br>*Módulo avanzado (2da entrega)* | **UC1** (Ingesta correos - estructura macro)<br>**UC4** (Visualizar viajes - modelo lectura)<br>**UC9** (Ingesta APIs - wrapper macro)<br>**QA-1** (Frescura < 5 min - bus asíncrono)<br>**QA-4** (Disponibilidad 99,988 % - aislamiento fallas)<br>**QA-5** (Escalabilidad 15M - desacople elástico)<br>**QA-6** (Seguridad correos - secret store)<br>**CRN-2** (Aislar analítica - pipeline separado)<br>**CRN-3** (Resiliencia terceros - buffer eventos)<br>**CRN-4** (Custodia de datos - cifrado) | **CRN-1** (Establecer la estructura general del sistema)<br>**CON-1** (Acceso web y móvil)<br>**CON-2** (Uso de APIs estándar)<br>**CON-4** (Operación global multirregión)<br>**CON-5** (Autorización explícita OAuth) |
+|---|---|---|
+| **UC2** (Filtrar remitentes seguros)<br>**UC3** (Gestión manual de reservas)<br>**UC5** (Archivado automático de viajes)<br>**UC6** (Integración con agencia preferida)<br>**UC7** (Compartir itinerario con designados)<br>**UC8** (Consultas pesadas de analítica)<br>**QA-7** (Seguridad en itinerarios compartidos)<br>**QA-8** (Interoperabilidad detallada con terceros)<br>**QA-9** (Evolucionabilidad: nuevos transportes)<br>**QA-10** (Despliegue multirregión fino)<br>**QA-11** (Integración con GPS móvil)<br>*Módulos avanzados (Recomendador / Chatbot)* | **QA-1** (Frescura < 5 min — modelado, falta prueba empírica)<br>**QA-2 / QA-3** (Latencia web/móvil — base documental definida)<br>**QA-4** (Disponibilidad 99,988 % — aislamiento listo, falta failover fino)<br>**QA-5** (Escalabilidad 15 M — particionado listo, falta dimensionar)<br>**QA-6** (Seguridad en correos — custodia aislada modelada)<br>**CRN-3** (Resiliencia ante lentitud de terceros)<br>**CRN-4** (Custodia y cifrado de datos personales)<br>**CRN-7** (Testing unitario e integración de repositorios)<br>**CRN-9** (Configuración de contenedores locales) | **CRN-1** (Establecer la estructura general del sistema)<br>**CRN-5** (Documentación de APIs con Swagger/OpenAPI)<br>**CRN-6** (Lógica de unificación de reservas repetidas)<br>**UC1** (Ingesta y escaneo de reservas por correo)<br>**UC4** (Visualización del viaje consolidado)<br>**UC9** (Ingesta de reservas externas vía API)<br>**CON-1** (Acceso multiplataforma: web y móvil)<br>**CON-2** (Uso de APIs estándar para integración)<br>**CON-4** (Operación global multirregión)<br>**CON-5** (Autorización explícita OAuth para correos) |
 
 ---
 
-### 3. Nuevas Preocupaciones Arquitectónicas Generadas (New Concerns)
-Siguiendo el principio de ADD de que *"el diseño genera nuevos requerimientos"*, se incorporan al backlog:
-* **CRN-5 (Definición formal de contratos - Spec-driven):** Necesidad de especificar formalmente los contratos de endpoints (OpenAPI 3.0) y de eventos (AsyncAPI) antes de codificar.
-* **CRN-6 (Deduplicación e Idempotencia):** Reglas para evitar registrar reservas duplicadas si un mismo vuelo llega en simultáneo por correo y por la API de la aerolínea.
-* **CRN-7 (Observabilidad y Trazabilidad):** Monitoreo distribuido para medir la cota de 5 minutos (QA-1) y auditar el tiempo de actividad mensual (QA-4).
+### 3. Nuevas Preocupaciones Detectadas (New Concerns)
+
+* **CRN-10 (Estrategia de Caché y Replicación):** Para garantizar que el endpoint `GET /v1/viajes/{id}` devuelva el itinerario en menos de 800 ms bajo picos de carga masivos, se requiere diseñar la capa de caché en memoria de la base de lectura (Redis).
+* **CRN-11 (Manejo de Errores y Reintentos en Kafka):** Políticas de reintento ante caídas transitorias de la base de datos de escritura (*Dead Letter Queues* / reintentos con retraso exponencial).
 
 ---
 
-### 4. Próxima Iteración (Hacia la Iteración 2)
-* **Objetivo de la Iteración 2:** Diseñar las estructuras internas que soportan la **Primary Functionality** (UC1, UC4 y UC9): descomposición interna de los servicios, modelo de dominio y definición de interfaces y contratos formales.
+### 4. Próxima Iteración 
+
+* **Objetivo de la Iteración 3:** Atender los atributos de calidad más exigentes: **Reliability, Availability y Scalability** (QA-4, QA-5 y QA-1), diseñando las tácticas de redundancia activa, tolerancia a fallas, escalado de contenedores y resiliencia de la infraestructura.
 
