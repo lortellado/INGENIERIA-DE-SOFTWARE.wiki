@@ -20,16 +20,17 @@ En esta segunda iteración se parte del estado del *Design Kanban* obtenido al f
   **Modelo de Dominio** estructurado y contratos claros, la implementación del prototipo carecería de cohesión y trazabilidad con 
   los requerimientos.  
 
-## Step 3: Elementos a refinar
-
-En esta iteración nos enfocamos en el back-end del sistema, refinando los componentes que dan soporte a los tres casos de uso primarios (UC1, UC4 y UC9):
-
-1. **Trip Command Service:** El servicio de escritura que encapsulará el modelo de dominio, validará reglas y unificará reservas repetidas.
-2. **Trip Query Service:** El servicio de lectura que mantendrá los datos optimizados para el dashboard web y móvil.
-3. **Email Ingestion Service:** El worker que procesa correos y emite eventos de reservas detectadas.
-4. **Provider Integration Service:** El adaptador que se conecta con las APIs de aerolíneas y hoteles.
-
-* **Tipo de refinamiento:** Descomposición interna en capas de software (*Layers*) y diseño del modelo conceptual de dominio.
+  ## Step 3: Elementos a refinar                                                                                                
+                                                                                                                                  
+    Se refinan los componentes de back-end identificados en la Iteración 1 que soportan el camino vertical del MVP:               
+                                                                                                                                  
+    1. **Trip Command Service:** Servicio de escritura que encapsula el modelo de dominio, valida reglas de negocio y unifica     
+  reservas repetidas.                                                                                                             
+    2. **Trip Query Service:** Servicio de lectura que gestiona el modelo desnormalizado para consultas rápidas desde web y móvil.
+    3. **Email Ingestion Service:** Servicio que procesa correos y emite eventos de reservas detectadas.                          
+    4. **Provider Integration Service:** Adaptador de integración con APIs externas de aerolíneas y hoteles.                      
+                                                                                                                                  
+    * **Tipo de refinamiento:** Descomposición interna en capas de software (*Layers*) y diseño del modelo conceptual de dominio. 
 
 ---
 
