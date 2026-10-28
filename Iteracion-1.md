@@ -156,7 +156,7 @@ La técnica de **descomposición top-down** permite particionar esta caja negra 
 
 ### 1. Estilo Arquitectónico Macro: Arquitectura Heterogénea Jerárquica
 
-Siguiendo las filminas 27 a 29 de *Estilos Arquitectónicos* (Díaz Pace), los sistemas reales complejos no adoptan un estilo puro aislado, sino una **combinación heterogénea** estructurada jerárquicamente para atender distintos atributos de calidad:
+Los sistemas reales complejos no adoptan un estilo puro aislado, sino una **combinación heterogénea** estructurada jerárquicamente para atender distintos atributos de calidad:
 
 1. **Perímetro y Presentación (Estilo Multi-tier / Client-Server):** Clientes RIA web y móvil en el *Application Tier* que se comunican de forma síncrona mediante HTTPS con un **API Gateway** en el *API Tier*.
 2. **Lógica de Negocio (Estilo Service-Oriented Architecture / Microservicios):** En el *Product Services Tier*, los servicios se descomponen por responsabilidad de negocio con alta cohesión y despliegue independiente.
