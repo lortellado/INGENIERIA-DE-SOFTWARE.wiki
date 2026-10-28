@@ -71,7 +71,7 @@ En este paso bajamos los conceptos teóricos a decisiones técnicas concretas pa
 
 ## Step 6: Vistas e interfaces identificadas
 
-### 1. Modelo de Dominio (Domain Model — Filmina 36)
+### 1. Modelo de Dominio 
 
 ```mermaid
 classDiagram
@@ -151,7 +151,7 @@ classDiagram
 
 ---
 
-### 2. Vista de Módulos (Capas de la *Service Application* — Filmina 37)
+### 2. Vista de Módulos 
 
 ```mermaid
 flowchart TD
@@ -190,7 +190,7 @@ flowchart TD
 
 ---
 
-### 3. Diagrama de Secuencia: Consolidación Automática de Reservas (Filmina 39)
+### 3. Diagrama de Secuencia: Consolidación Automática de Reservas 
 
 ```mermaid
 sequenceDiagram
@@ -220,7 +220,7 @@ sequenceDiagram
 
 ---
 
-### 4. Interfaces Identificadas (Filmina 40)
+### 4. Interfaces Identificadas 
 
 | Elemento | Interfaz / Endpoint | Tipo | Descripción |
 |---|---|---|---|
