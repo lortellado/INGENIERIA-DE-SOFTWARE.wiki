@@ -46,8 +46,10 @@ Para estructurar internamente estos servicios y dotarlos de unidades de implemen
 ---
 
 ### 2. Alternativas Descartadas
-
-* **Modelo de Dominio Anémico (Anemic Domain Model / CRUD plano):**
-  * *Por qué se descarta:* Si las entidades son simples bolsas de datos (*getters y setters*) y la lógica se desparrama en controllers, se vuelve casi imposible garantizar que una reserva llegada por correo (UC1) se unifique con la misma lógica que una llegada por API externa (UC9). Las entidades ricas garantizan que las reglas de negocio vivan en un solo lugar inmutable.
-* **Arquitectura sin capas (código monolítico dentro de cada servicio):**
-  * *Por qué se descarta:* Mezclar consultas de base de datos dentro del controlador o del consumidor de eventos destruye la testeabilidad unitaria y acopla el código a una base de datos específica, dificultando la evolución del prototipo.
+ **Domain Model — Sin alternativas viables ("No hay atajos"):**
+      En el diseño de software no existe un reemplazo al modelado formal del dominio. Omitir el modelo de dominio no es una       
+  decisión arquitectónica válida: si el equipo no lo diseña formalmente, el modelo termina emergiendo de manera caótica y         
+  fragmentada en el código, generando deuda técnica inmediata y dificultando la comprensión del negocio.
+    * **Service Application — Sin alternativas descartadas:**
+      Esta arquitectura de referencia en capas (Controller → Service → Repository) es el estándar natural e indiscutido para      
+  microservicios de back-end sin interfaz gráfica que exponen endpoints y consumen eventos.
