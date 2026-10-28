@@ -1,23 +1,24 @@
 ## Step 1: Review inputs
 
-En esta segunda iteración partimos del estado del *Design Kanban* obtenido al final de la Iteración 1:
+En esta segunda iteración se parte del estado del *Design Kanban* obtenido al finalizar la Iteración 1:
 
-| Categoría | Detalle en esta Iteración |
-| :--- | :--- |
-| **Design Purpose** | Diseñar el modelo de dominio y las interfaces internas y externas necesarias para implementar el prototipo ejecutable (MVP) de la funcionalidad primaria. |
+| Categoría | Contenido / Alcance |
+|---|---|
+| **Design Purpose** | Diseñar las estructuras internas de software, modelo de dominio y contratos de interfaz para soportar la funcionalidad primaria y permitir la construcción del prototipo ejecutable (MVP). |
 | **Primary Functionality** | **UC1:** Sondear y escanear correos para agregar reservas automáticamente.<br>**UC4:** Visualizar reservas agrupadas por viaje.<br>**UC9:** Obtener detalles, cambios y cancelaciones desde terceros vía API estándar. |
-| **QA Scenarios a considerar** | **QA-1:** Frescura de datos < 5 min.<br>**QA-2 / QA-3:** Latencia web < 800 ms y móvil < 1,4 s.<br>**QA-8:** Interoperabilidad estricta con mensajes de terceros. |
-| **Constraints aplicadas** | **CON-1:** Acceso mediante web y móvil.<br>**CON-2:** Uso de APIs estándar para integración de terceros. |
-| **Concerns a resolver** | **CRN-5:** Especificación formal de contratos *Spec-driven* (OpenAPI / AsyncAPI).<br>**CRN-6:** Lógica para unificar reservas repetidas (evitar duplicados entre correo y APIs). |
-
----
+| **QA Scenarios a considerar** | **QA-1:** Frescura de datos reflejada en < 5 min.<br>**QA-2 / QA-3:** Latencia web < 800 ms y móvil < 1,4 s.<br>**QA-8:** Interoperabilidad estricta con mensajes de terceros. |
+| **Constraints aplicadas** | **CON-1:** Acceso multiplataforma (web y móvil).<br>**CON-2:** Uso de APIs estándar para integración con terceros. |
+| **Concerns a resolver** | **CRN-5:** Documentación de APIs con Swagger/OpenAPI y eventos Kafka en JSON.<br>**CRN-6:** Lógica para unificar reservas repetidas (evitar duplicados entre correo y APIs). |
 
 ## Step 2: Iteration goal
 
 * **Iteration Goal:** **Definir las estructuras de software internas, el modelo de dominio y los contratos de interfaz que soportan la funcionalidad primaria (UC1, UC4 y UC9).**
 
 ### Justificación Metodológica 
-Una vez establecido el esqueleto macro en la Iteración 1, la arquitectura debe descender a definir las **unidades de implementación**: cómo se estructuran las clases, cómo se organizan las capas lógicas de cada servicio y cuáles son los contratos exactos de datos.
+ Una vez definido el esqueleto general en la Iteración 1, la arquitectura debe establecer las **unidades de implementación**:  
+  la descomposición en capas de software, las clases conceptuales del negocio y los contratos formales entre componentes. Sin un  
+  **Modelo de Dominio** estructurado y contratos claros, la implementación del prototipo carecería de cohesión y trazabilidad con 
+  los requerimientos.  
 
 ## Step 3: Elementos a refinar
 
