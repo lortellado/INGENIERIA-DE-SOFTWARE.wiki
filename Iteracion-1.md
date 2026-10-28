@@ -346,6 +346,7 @@ flowchart TD
     ANA --> DW
     DATA_TEAM --> DW
 
+
 #### Leyenda de la Vista C&C:
 
 * **Elementos:** Rectángulos con estereotipos («client app», «gateway», «microservice», «event bus», «data store», «external system»).
@@ -380,3 +381,4 @@ flowchart TD
 | **Event Bus (Apache Kafka)** | Colchón asíncrono para absorción de picos y desacoplamiento temporal de eventos. | Táctica: Manage work requests (Escalabilidad QA-5 y Resiliencia CRN-3). |
 
 > **Por qué importa:** Cada elemento tiene una responsabilidad única y bien delimitada (High Cohesion), desacoplada de los demás (Low Coupling), lo que evita la deuda técnica y garantiza que una falla en la ingesta jamás tumbe el panel de lectura.
+
