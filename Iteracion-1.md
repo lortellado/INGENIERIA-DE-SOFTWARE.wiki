@@ -375,7 +375,7 @@ flowchart TD
 
 > **Por qué importa:** Cada elemento tiene una responsabilidad única y bien delimitada (High Cohesion), desacoplada de los demás (Low Coupling), lo que evita la deuda técnica y garantiza que una falla en la ingesta jamás tumbe el panel de lectura.
 
-# ADR-001: Desacoplar consulta de ingesta mediante servicios independientes y bus de eventos
+## ADR-001: Desacoplar consulta de ingesta mediante servicios independientes y bus de eventos
 
 ## Step 7: Análisis y Design Kanban
 
