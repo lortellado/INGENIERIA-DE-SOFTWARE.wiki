@@ -137,7 +137,7 @@ Siguiendo la disciplina estricta de ADD, se explicita qué requerimientos del ba
 
 ---
 
-### 3. Justificación Metodológica (Kazman Cap. 4 / Filminas 7 y 21)
+### 3. Justificación Metodológica 
 
 Al tratarse de la primera iteración de un sistema *greenfield*, todavía no existen componentes internos ni módulos definidos. El punto de partida metodológico es la frontera exterior del sistema frente a sus actores externos.
 
@@ -151,3 +151,61 @@ La técnica de **descomposición top-down** permite particionar esta caja negra 
 6. **Equipo de Datos (Analítica):** Consumidor masivo de eventos para analítica pesada y monetización.
 
 > El objetivo de la descomposición en esta iteración es definir los límites macro entre estos subsistemas para que la falla o lentitud de uno jamás comprometa la disponibilidad del otro.
+
+## Step 4: Design concepts y alternativas descartadas
+
+### 1. Estilo Arquitectónico Macro: Arquitectura Heterogénea Jerárquica
+
+Siguiendo las filminas 27 a 29 de *Estilos Arquitectónicos* (Díaz Pace), los sistemas reales complejos no adoptan un estilo puro aislado, sino una **combinación heterogénea** estructurada jerárquicamente para atender distintos atributos de calidad:
+
+1. **Perímetro y Presentación (Estilo Multi-tier / Client-Server):** Clientes RIA web y móvil en el *Application Tier* que se comunican de forma síncrona mediante HTTPS con un **API Gateway** en el *API Tier*.
+2. **Lógica de Negocio (Estilo Service-Oriented Architecture / Microservicios):** En el *Product Services Tier*, los servicios se descomponen por responsabilidad de negocio con alta cohesión y despliegue independiente.
+3. **Comunicación Asíncrona e Ingesta (Estilo Publish-Subscribe / Event Bus):** Canal desacoplado de eventos para la ingesta de correos, actualizaciones de terceros y replicación hacia el pipeline analítico.
+
+---
+
+### 2. Tabla de Decisiones de Diseño y Tácticas Aplicadas
+
+| Decisión de Diseño | Estilo / Táctica Oficial (Díaz Pace) | Rationale Arquitectónico | Drivers Satisfechos |
+|---|---|---|---|
+| **Separación de Ingesta/Escritura y Consulta (CQRS)** | Pattern + Táctica Performance: *Maintain multiple copies of data* | Separa el camino transaccional de escritura (ingesta pesada de correos y APIs) del camino de consulta del dashboard. La escritura valida el modelo de dominio; las lecturas consultan un modelo desnormalizado y optimizado para responder en < 800 ms. | QA-1, QA-2, QA-3, QA-4 |
+| **Descomposición en Microservicios Independientes** | Estilo: *Service-Oriented Architecture* + Táctica Modificabilidad: *Encapsulate* / *Split module* | **Aislamiento de fallas (Blast Radius Control):** Si el conector de una aerolínea o el procesador de correos colapsa por una disrupción masiva, el servicio de consultas de viajes sigue 100 % operativo, protegiendo el uptime de 99,988 %. Permite además el escalado elástico independiente de los workers. | QA-4, QA-5, CRN-3 |
+| **Intermediario Asíncrono de Eventos (Event Bus)** | Estilo: *Publish-Subscribe* + Táctica Performance: *Manage work requests* | Los eventos de reservas (`ReservationDetected`, `TripUpdated`) se publican en un bus distribuido. El broker desacopla a los emisores de los receptores, absorbe los picos de carga como buffer (cola persistente) y permite reintentos asíncronos sin bloquear a los clientes. | QA-1, QA-5, CRN-3 |
+| **Punto Único de Entrada Perimetral (API Gateway)** | Tácticas Modificabilidad / Seguridad: *Use an intermediary*, *Limit access*, *Limit exposure* | Punto de entrada único para el tráfico público. Centraliza terminación TLS, balanceo de carga, limitación de tasa (rate limiting) y validación de tokens de sesión, aislando los microservicios en una subred privada. | QA-6, CRN-4, CON-1 |
+| **Pipeline Analítico Desacoplado** | Estilo: *Publish-Subscribe* + Táctica Performance: *Resource scheduling* / *Manage resources* | Los eventos de viaje se replican hacia un almacén analítico dedicado (Data Warehouse/Lake). El equipo de datos ejecuta consultas analíticas pesadas sin competir por memoria, CPU o bloqueos de base de datos con el panel transaccional. | CRN-2, QA-5 |
+| **Redundancia Activa en Servicios de Consulta** | Táctica Disponibilidad: *Active redundancy* (Hot Spare) | El servicio de lectura se despliega con múltiples instancias activas detrás de balanceadores en múltiples zonas de disponibilidad (Multi-AZ) con failover inmediato. | QA-4 (≤ 5 min/mes) |
+| **Monitoreo de Salud de Instancias** | Táctica Disponibilidad: *Fault detection (Heartbeat / Ping-Echo)* | El API Gateway y el orquestador verifican continuamente la salud de los servicios para retirar inmediatamente del enrutamiento a cualquier nodo degradado (*Removal from service*). | QA-4 |
+| **Custodia Segregada de Tokens de Correo** | Tácticas Seguridad: *Authenticate actors*, *Authorize actors*, *Limit access*, *Encrypt data* | Consentimiento explícito vía OAuth 2.0 con permisos mínimos (CON-5). Los tokens de acceso se almacenan cifrados (AES-256) en un *secret store* dedicado, accesible única y exclusivamente por el servicio de ingesta de correos. | QA-6, CRN-4, CON-5 |
+
+---
+
+### 3. Alternativas Descartadas y Justificación Técnica (Trade-offs)
+
+#### 1. Back-end Monolítico Tradicional
+
+* **Pros:** Simplicidad inicial de desarrollo y despliegue; transacciones ACID locales directas en una única base de datos.
+* **Por qué se descarta:**
+  1. **Disponibilidad (QA-4):** Presenta un punto único de falla (SPOF) crítico. Si el worker de parseo de correos sufre un bloqueo de memoria o una dependencia de terceros cuelga el pool de conexiones, cae la aplicación entera, violando el estricto SLA de 5 min/mes de inactividad.
+  2. **Escalabilidad (QA-5):** Obliga a escalar todo el monolito para atender un pico temporal de procesamiento de correos o eventos climáticos.
+  3. **Aislamiento analítico (CRN-2):** Las consultas pesadas del equipo de datos competirían por recursos con las consultas de los usuarios.
+
+#### 2. Monolito Modular
+
+* **Pros:** Excelente cohesión lógica a nivel de código y menor sobrecarga operativa que un sistema distribuido.
+* **Por qué se descarta:** Aunque establece límites lógicos entre módulos, **comparte el mismo proceso de ejecución y memoria en runtime**. Una falla no capturada o saturación de CPU en la integración con aerolíneas degrada o tumba el dashboard de lectura de los viajeros. No ofrece tolerancia a fallas física ni escalado independiente de infraestructura.
+
+#### 3. Comunicación Síncrona Request-Response interna (REST/gRPC punto a punto)
+
+* **Pros:** Modelo mental simple y familiar; confirmación síncrona punto a punto.
+* **Por qué se descarta:** Genera acoplamiento temporal estricto y efecto cascada de fallas (*cascading failures*). Si un proveedor externo tarda 4 segundos en responder, agota los hilos de los servicios aguas arriba. El estilo *Publish-Subscribe* (Event Bus) desacopla la comunicación y garantiza que los eventos se procesen asíncronamente respetando la cota de 5 minutos (QA-1).
+
+#### 4. Base de Datos Única Compartida (Shared Data / Repository)
+
+* **Pros:** Permite *joins* directos y evita la necesidad de sincronizar réplicas de datos.
+* **Por qué se descarta:** Constituye un cuello de botella de concurrencia e I/O masivo. Impide optimizar esquemas diferenciados (escritura normalizada vs. lectura desnormalizada en memoria) y expone datos sensibles de credenciales a consultas generales.
+
+---
+
+### 4. Costo Explícito y Riesgos Asumidos
+
+>  **Consistencia Eventual:** La combinación de Microservicios con Publish-Subscribe (CQRS) implica que el modelo de lectura no se actualiza instantáneamente en la misma transacción física que la ingesta. Este compromiso es aceptable y seguro porque el driver de rendimiento tolera hasta 5 minutos de frescura (QA-1), mientras que la disponibilidad (QA-4) y la absorción de picos (QA-5) son innegociables.
