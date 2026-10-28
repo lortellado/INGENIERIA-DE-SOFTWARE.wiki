@@ -20,38 +20,25 @@ En esta segunda iteración se parte del estado del *Design Kanban* obtenido al f
   **Modelo de Dominio** estructurado y contratos claros, la implementación del prototipo carecería de cohesión y trazabilidad con 
   los requerimientos.  
 
-  ## Step 3: Elementos a refinar                                                                                                
-                                                                                                                                  
-    Se refinan los componentes de back-end identificados en la Iteración 1 que soportan el camino vertical del MVP:               
-                                                                                                                                  
-    1. **Trip Command Service:** Servicio de escritura que encapsula el modelo de dominio, valida reglas de negocio y unifica     
-  reservas repetidas.                                                                                                             
-    2. **Trip Query Service:** Servicio de lectura que gestiona el modelo desnormalizado para consultas rápidas desde web y móvil.
-    3. **Email Ingestion Service:** Servicio que procesa correos y emite eventos de reservas detectadas.                          
-    4. **Provider Integration Service:** Adaptador de integración con APIs externas de aerolíneas y hoteles.                      
-                                                                                                                                  
-    * **Tipo de refinamiento:** Descomposición interna en capas de software (*Layers*) y diseño del modelo conceptual de dominio. 
+ ## Step 3: Elementos a refinar
 
----
+Se refinan los componentes de back-end identificados en la Iteración 1 que soportan el camino vertical del MVP:
 
-## Step 4: Design concepts y alternativas
+1. **Trip Command Service:** Servicio de escritura que encapsula el modelo de dominio, valida reglas de negocio y unifica reservas repetidas.
+2. **Trip Query Service:** Servicio de lectura que gestiona el modelo desnormalizado para consultas rápidas desde web y móvil.
+3. **Email Ingestion Service:** Servicio que procesa correos y emite eventos de reservas detectadas.
+4. **Provider Integration Service:** Adaptador de integración con APIs externas de aerolíneas y hoteles.
 
-Para estructurar internamente estos servicios y dotarlos de unidades de implementación claras (clases, capas y contratos), se eligen dos conceptos de diseño fundamentales:
+* **Tipo de refinamiento:** Descomposición interna en capas de software (*Layers*) y diseño del modelo conceptual de dominio.
 
-### 1. Conceptos de Diseño Seleccionados
+## Step 4: Design concepts
 
-| Design Concept | Tipo | Rationale Arquitectónico  |
-| :--- | :--- | :--- |
-| **Modelo de Dominio (Domain Model)** | Concepto de Modelado | **"No hay atajos":** Define las entidades del negocio, sus atributos y comportamientos. Establece un vocabulario común entre el negocio y el código, y sirve de base contractual para diseñar los esquemas de datos (OpenAPI y AsyncAPI). Se implementa con **entidades ricas** en el Command Service que concentran la lógica de consolidación y unificación de reservas repetidas. |
-| **Arquitectura de Referencia: Service Application** | Reference Architecture | Arquitectura en capas para servicios de back-end sin interfaz de usuario propia. Descompone cada microservicio en cuatro capas lógicas de alta cohesión:<br>1. **API Layer (Controllers):** Expone endpoints REST y mapea peticiones HTTP a DTOs.<br>2. **Business Layer (Services):** Ejecuta la lógica de negocio y coordina las entidades.<br>3. **Data Access Layer (Repositories):** Encapsula las consultas a base de datos.<br>4. **Event Processors:** Módulos que producen y consumen eventos desde Kafka. |
+Para estructurar internamente los servicios de back-end y definir las unidades de implementación (clases, capas y contratos), se seleccionan dos conceptos de diseño fundamentales:
 
----
-
-### 2. Alternativas Descartadas
-* **Domain Model — Sin alternativas viables ("No hay atajos"):**
-  En el diseño de software no existe un reemplazo al modelado formal del dominio. Omitir el modelo de dominio no es una decisión arquitectónica válida: si el equipo no lo diseña formalmente, el modelo termina emergiendo de manera caótica y fragmentada en el código, generando deuda técnica inmediata y dificultando la comprensión del negocio.
-* **Service Application — Sin alternativas descartadas:**
-  Esta arquitectura de referencia en capas (Controller → Service → Repository) es el estándar natural e indiscutido para microservicios de back-end sin interfaz gráfica que exponen endpoints y consumen eventos.
+| Concepto de Diseño | Tipo | Drivers que atiende | Rationale Arquitectónico |
+|---|---|---|---|
+| **Modelo de Dominio (*Domain Model*)** | Modelado Conceptual | UC1, UC4, UC9, CRN-6 | Modela las entidades del negocio (`Viaje`, `Reserva`). Se implementa con **entidades ricas** en el Command Service para encapsular la lógica que unifica reservas repetidas por PNR. |
+| **Arquitectura de Referencia: *Service Application*** | Reference Architecture | Mantenibilidad, CRN-1 | Descompone cada microservicio de back-end en tres capas lógicas de alta cohesión: **API Layer** (Controllers), **Business Layer** (Services y Entidades) y **Data Layer** (Repositories). |
 
 ## Step 5: Instanciación
 
