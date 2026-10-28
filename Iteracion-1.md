@@ -254,7 +254,7 @@ En este paso adaptamos los conceptos de diseño a componentes de software con re
 * **Servicios de Ingesta y Negocio entre sí:** Asincrónico mediante eventos (`ReservaDetectada`, `ViajeActualizado`) a través del Bus de Eventos.
 * **Servicio de Correo → Proveedores externos:** Conexión segura OAuth con permisos mínimos de lectura (CON-5).
 
-> **Nota metodológica (Kazman / Filmina 27):** En esta etapa de la Iteración 1 todavía es temprano para definir interfaces en detalle (endpoints exactos o esquemas de campos); los contratos formales se especificarán en la Iteración 2 bajo el enfoque *Spec-driven*.
+> **Nota metodológica:** En esta etapa de la Iteración 1 todavía es temprano para definir interfaces en detalle (endpoints exactos o esquemas de campos); los contratos formales se especificarán en la Iteración 2 bajo el enfoque *Spec-driven*.
 
 ---
 
