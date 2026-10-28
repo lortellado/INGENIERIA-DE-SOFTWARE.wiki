@@ -179,29 +179,39 @@ classDiagram
     Viaje ..> EstadoViaje : usa
     Reserva ..> FuenteReserva : proviene de
 ```
-  ### 2. Vista de Módulos del Trip Command Service
+
+* **Por qué importa:** La clase `Viaje` es el agregador raíz (*Aggregate Root*). Cuando llega un pasaje nuevo, el viaje revisa si ya existe una reserva con el mismo código `codigoConfirmacionPNR` (mediante el método `esMismaReserva`) y la actualiza en vez de duplicarla.
+
+---
+
+### 2. Vista de Módulos del Trip Command Service (Capas de la Service Application — Filmina 37)
+
+Siguiendo la arquitectura de referencia *Service Application*, el código del servicio de escritura se divide en capas estrictas:
+
+```mermaid
 flowchart TD
     subgraph API_LAYER [" 1. Capa de API (API Layer) "]
-        CTRL["TripCommandController<br/>(Endpoints REST)"]
-        CONS["ReservationEventsConsumer<br/>(Escucha Kafka)"]
-        DTO["Data Transfer Objects (DTO)"]
+        CTRL["«controller»<br/>TripCommandController<br/>(Endpoints REST)"]
+        CONS["«event consumer»<br/>ReservationEventsConsumer<br/>(Escucha Kafka)"]
+        DTO["«DTO»<br/>Data Transfer Objects"]
     end
 
     subgraph BUSINESS_LAYER [" 2. Capa de Negocio (Business Layer) "]
-        SRV["TripService<br/>(Coordina la lógica)"]
-        DOM["Domain Model<br/>(Viaje, Reserva, etc.)"]
-        PUB["TripEventPublisher<br/>(Publica en Kafka)"]
+        SRV["«service»<br/>TripService<br/>(Coordina la lógica)"]
+        DOM["«entities»<br/>Domain Model<br/>(Viaje, Reserva, etc.)"]
+        PUB["«event publisher»<br/>TripEventPublisher<br/>(Publica en Kafka)"]
     end
 
     subgraph DATA_LAYER [" 3. Capa de Datos (Data Layer) "]
-        REP["TripRepository<br/>(Interfaz de persistencia)"]
+        REP["«repository»<br/>TripRepository<br/>(Interfaz de persistencia)"]
         SQL[("Base de Datos Relacional<br/>(SQL)")]
     end
 
     subgraph CONFIG [" Configuración "]
-        CFG["EnvironmentConfig<br/>(Variables de entorno)"]
+        CFG["«config»<br/>EnvironmentConfig<br/>(Variables de entorno)"]
     end
 
+    %% Relaciones entre capas
     CTRL -->|"usa DTOs"| DTO
     CTRL -->|"invoca"| SRV
     CONS -->|"deserializa y llama"| SRV
@@ -213,7 +223,16 @@ flowchart TD
     CFG -.->|"inyecta configuración a"| REP
     CFG -.->|"inyecta configuración a"| PUB
 ```
- ### 3. Diagrama de Secuencia: Consolidación de Reserva Automática 
+
+* **Estructura limpia:** Los controladores y consumidores no tienen lógica SQL ni tocan tablas; solo coordinan peticiones hacia el `TripService`.
+
+---
+
+### 3. Diagrama de Secuencia: Consolidación de Reserva Automática (Filmina 39)
+
+Este diagrama modela el flujo exacto cuando llega una reserva por correo (UC1) o por API externa (UC9):
+
+```mermaid
 sequenceDiagram
     autonumber
     actor Bus as Kafka (Topic: ReservationDetected)
@@ -228,25 +247,28 @@ sequenceDiagram
     Cons->>Srv: procesarReservaDetectada(reservaDTO)
     Srv->>Rep: buscarViajePorFechas(viajeroId, fechas)
     Rep-->>Srv: instancia de Viaje (o crea nuevo)
-    
+
     Srv->>Ent: agregarOActualizarReserva(nuevaReserva)
     Note over Ent: Verifica si existe el PNR.<br/>Si existe, actualiza.<br/>Si no, agrega al listado.
-    
+
     Srv->>Rep: guardarViaje(viajeModificado)
     Rep-->>Srv: Confirmación de guardado SQL (ACID)
-    
+
     Srv->>Pub: publicarViajeActualizado(viajeId, travelerId)
     Pub->>BusOut: Enviar evento "TripUpdated" (Key: travelerId)
 ```
+
+---
+
 ### 4. Interfaces Identificadas 
 
 Siguiendo el enfoque Spec-driven, las interfaces formales derivadas de esta iteración son:
 
 | Elemento | Método / Endpoint | Descripción y Códigos de Respuesta |
-| :--- | :--- | :--- |
-| **TripCommandController (API Externa REST)** | `POST /v1/viajes` | Crea un viaje manualmente (UC3). Retorna `201 Created` con el ID del viaje o `400 Bad Request`. |
-| **TripCommandController (API Externa REST)** | `POST /v1/viajes/{id}/reservas` | Agrega una reserva manual al viaje (UC3). Retorna `200 OK` o `404 Not Found`. |
-| **TripQueryController (API Externa REST)** | `GET /v1/viajes/{id}` | Devuelve el itinerario consolidado para la web o móvil en < 800 ms (UC4). Retorna `200 OK` con JSON del viaje. |
-| **TripService (Interfaz Interna)** | `procesarReservaDetectada(reserva)` | Orquesta la búsqueda del viaje, la unificación de reservas repetidas y la persistencia transaccional. |
-| **Viaje (Método de Dominio)** | `agregarOActualizarReserva(reserva)` | Regla de negocio pura: compara códigos PNR para unificar reservas repetidas sin duplicar. |
-| **Topic Kafka (Evento de Salida)** | `TripUpdatedEvent` | Evento emitido al bus con payload JSON y clave `traveler_id` para actualizar el modelo de lectura. |
+|---|---|---|
+| `TripCommandController` (API Externa REST) | `POST /v1/viajes` | Crea un viaje manualmente (UC3). Retorna `201 Created` con el ID del viaje o `400 Bad Request`. |
+| `TripCommandController` (API Externa REST) | `POST /v1/viajes/{id}/reservas` | Agrega una reserva manual al viaje (UC3). Retorna `200 OK` o `404 Not Found`. |
+| `TripQueryController` (API Externa REST) | `GET /v1/viajes/{id}` | Devuelve el itinerario consolidado para la web o móvil en < 800 ms (UC4). Retorna `200 OK` con JSON del viaje. |
+| `TripService` (Interfaz Interna) | `procesarReservaDetectada(reservaDTO)` | Orquesta la búsqueda del viaje, la unificación de reservas repetidas y la persistencia transaccional. |
+| `Viaje` (Método de Dominio) | `agregarOActualizarReserva(reserva)` | Regla de negocio pura: compara códigos PNR para unificar reservas repetidas sin duplicar. |
+| Topic Kafka (Evento de Salida) | `TripUpdatedEvent` | Evento emitido al bus con payload JSON y clave `traveler_id` para actualizar el modelo de lectura. |
