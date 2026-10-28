@@ -228,7 +228,7 @@ flowchart TD
 
 ---
 
-### 3. Diagrama de Secuencia: Consolidación de Reserva Automática (Filmina 39)
+### 3. Diagrama de Secuencia: Consolidación de Reserva Automática 
 
 Este diagrama modela el flujo exacto cuando llega una reserva por correo (UC1) o por API externa (UC9):
 
@@ -272,3 +272,39 @@ Siguiendo el enfoque Spec-driven, las interfaces formales derivadas de esta iter
 | `TripService` (Interfaz Interna) | `procesarReservaDetectada(reservaDTO)` | Orquesta la búsqueda del viaje, la unificación de reservas repetidas y la persistencia transaccional. |
 | `Viaje` (Método de Dominio) | `agregarOActualizarReserva(reserva)` | Regla de negocio pura: compara códigos PNR para unificar reservas repetidas sin duplicar. |
 | Topic Kafka (Evento de Salida) | `TripUpdatedEvent` | Evento emitido al bus con payload JSON y clave `traveler_id` para actualizar el modelo de lectura. |
+
+## Step 7: Análisis y Design Kanban
+
+En este paso final revisamos el cumplimiento del objetivo de la iteración, actualizamos el tablero de progreso del diseño arquitectónico (*Design Kanban*) y dejamos fijado el hito del prototipo ejecutable (MVP).
+
+---
+
+### 1. Revisión del Objetivo y Alcance de la Iteración
+
+* **¿Se cumplió el Iteration Goal?**
+  **SÍ.** Se definieron con precisión las estructuras internas de software para los microservicios principales: el **Modelo de Dominio** con entidades ricas (encabezado por la clase `Viaje`), la arquitectura en capas (**Service Application**: Controller → Service → Repository) y las especificaciones formales de interfaz con **OpenAPI 3.0**.
+* **Hito de la Iteración (Milestone MVP — Filmina 42):**
+  **El diseño arquitectónico ya es suficiente para construir el prototipo ejecutable (MVP).** Con los controladores, las entidades de dominio y el diagrama de secuencia definidos, el equipo tiene todo lo necesario para implementar el camino vertical básico: recibir un correo/API simulado, consolidar el viaje en la base relacional, emitir el evento a Kafka y servir el itinerario consolidado a través del endpoint `GET /v1/viajes/{id}`.
+
+---
+
+### 2. Estado Actualizado del Design Kanban 
+
+El tablero de seguimiento de requerimientos tras la Iteración 2 queda estructurado de la siguiente forma:
+
+| Not Yet Addressed (Aún no abordados) | Partially Addressed (Parcialmente abordados) | Completely Addressed (Completamente abordados) |
+|---|---|---|
+| **UC2** (Filtrar remitentes seguros)<br>**UC3** (Gestión manual de reservas)<br>**UC5** (Archivado automático de viajes)<br>**UC6** (Integración con agencia preferida)<br>**UC7** (Compartir itinerario con designados)<br>**UC8** (Consultas pesadas de analítica)<br>**QA-7** (Seguridad en itinerarios compartidos)<br>**QA-8** (Interoperabilidad detallada con terceros)<br>**QA-9** (Evolucionabilidad: nuevos transportes)<br>**QA-10** (Despliegue multirregión fino)<br>**QA-11** (Integración con GPS móvil)<br>*Módulos avanzados (Recomendador / Chatbot)* | **QA-1** (Frescura < 5 min — modelado, falta prueba empírica)<br>**QA-2 / QA-3** (Latencia web/móvil — base documental definida)<br>**QA-4** (Disponibilidad 99,988 % — aislamiento listo, falta failover fino)<br>**QA-5** (Escalabilidad 15 M — particionado listo, falta dimensionar)<br>**QA-6** (Seguridad en correos — custodia aislada modelada)<br>**CRN-3** (Resiliencia ante lentitud de terceros)<br>**CRN-4** (Custodia y cifrado de datos personales)<br>**CRN-7** (Testing unitario e integración de repositorios)<br>**CRN-9** (Configuración de contenedores locales) | **CRN-1** (Establecer la estructura general del sistema)<br>**CRN-5** (Especificación formal de contratos OpenAPI)<br>**CRN-6** (Lógica de unificación de reservas repetidas)<br>**UC1** (Ingesta y escaneo de reservas por correo)<br>**UC4** (Visualización del viaje consolidado)<br>**UC9** (Ingesta de reservas externas vía API)<br>**CON-1** (Acceso multiplataforma: web y móvil)<br>**CON-2** (Uso de APIs estándar para integración)<br>**CON-4** (Operación global multirregión)<br>**CON-5** (Autorización explícita OAuth para correos) |
+
+---
+
+### 3. Nuevas Preocupaciones Detectadas (New Concerns)
+
+* **CRN-10 (Estrategia de Caché y Replicación):** Para garantizar que el endpoint `GET /v1/viajes/{id}` devuelva el itinerario en menos de 800 ms bajo picos de carga masivos, se requiere diseñar la capa de caché en memoria de la base de lectura.
+* **CRN-11 (Manejo de Errores y Reintentos en Kafka):** Políticas de reintento ante caídas transitorias de la base de datos de escritura (*Dead Letter Queues* / reintentos con retraso exponencial).
+
+---
+
+### 4. Próxima Iteración 
+
+* **Objetivo de la Iteración 3:** Atender los atributos de calidad más exigentes: **Reliability, Availability y Scalability** (QA-4, QA-5 y QA-1), diseñando las tácticas de redundancia activa, tolerancia a fallas, escalado de contenedores y resiliencia de la infraestructura.
