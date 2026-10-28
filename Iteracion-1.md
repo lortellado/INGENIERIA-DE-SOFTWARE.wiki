@@ -166,7 +166,7 @@ Los sistemas reales complejos no adoptan un estilo puro aislado, sino una **comb
 
 ### 2. Tabla de Decisiones de Diseño y Tácticas Aplicadas
 
-| Decisión de Diseño | Estilo / Táctica Oficial (Díaz Pace) | Rationale Arquitectónico | Drivers Satisfechos |
+| Decisión de Diseño | Estilo / Táctica | Rationale Arquitectónico | Drivers Satisfechos |
 |---|---|---|---|
 | **Separación de Ingesta/Escritura y Consulta (CQRS)** | Pattern + Táctica Performance: *Maintain multiple copies of data* | Separa el camino transaccional de escritura (ingesta pesada de correos y APIs) del camino de consulta del dashboard. La escritura valida el modelo de dominio; las lecturas consultan un modelo desnormalizado y optimizado para responder en < 800 ms. | QA-1, QA-2, QA-3, QA-4 |
 | **Descomposición en Microservicios Independientes** | Estilo: *Service-Oriented Architecture* + Táctica Modificabilidad: *Encapsulate* / *Split module* | **Aislamiento de fallas (Blast Radius Control):** Si el conector de una aerolínea o el procesador de correos colapsa por una disrupción masiva, el servicio de consultas de viajes sigue 100 % operativo, protegiendo el uptime de 99,988 %. Permite además el escalado elástico independiente de los workers. | QA-4, QA-5, CRN-3 |
