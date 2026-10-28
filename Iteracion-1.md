@@ -263,3 +263,120 @@ Siguiendo la metodología ADD (Filmina 30), el diseño genera nuevos desafíos t
 * **CRN-5 (Definición de Contratos):** Necesidad de redactar contratos de interfaz formales (OpenAPI para REST y AsyncAPI para el bus de eventos) antes de construir el prototipo.
 * **CRN-6 (Deduplicación y Consistencia Eventual):** Mecanismos para evitar registrar reservas duplicadas si un mismo viaje llega tanto por correo como por la API de la aerolínea.
 * **CRN-7 (Observabilidad y Monitoreo):** Tácticas para auditar y monitorear los tiempos de procesamiento para verificar empíricamente que las actualizaciones demoren menos de 5 minutos (QA-1) y la disponibilidad se mantenga en 99,988 % (QA-4).
+
+## Step 6: Sketch de vistas y registro de decisiones
+
+En este paso documentamos preliminarmente la arquitectura mediante vistas de runtime (Componentes y Conectores) y formalizamos las decisiones tomadas usando Architecture Decision Records (ADRs) bajo el formato MADR.
+
+---
+
+### 1. Vista de Componentes y Conectores (C&C View — Runtime)
+
+La vista C&C modela los elementos en tiempo de ejecución, sus vías de comunicación y los límites de la red privada para garantizar el aislamiento de fallas (QA-4) y la respuesta rápida en lecturas (QA-2/QA-3):
+
+```mermaid
+flowchart TD
+    subgraph CLIENTS [" Application Tier (Clientes Públicos) "]
+        WEB["«client app»<br/>Front-End Web (RIA)"]
+        MOB["«client app»<br/>Front-End Móvil (GPS)"]
+    end
+
+    subgraph PERIMETER [" API Tier (Perímetro Seguro) "]
+        GW["«gateway»<br/>API Gateway"]
+        IDP["«identity service»<br/>Identity Provider"]
+    end
+
+    subgraph BACKEND [" Product Services Tier (Red Privada) "]
+        direction TB
+
+        subgraph INGESTION [" Servicios de Ingesta "]
+            EML["«microservice»<br/>Email Ingestion"]
+            PRV["«microservice»<br/>Provider Integration"]
+        end
+
+        subgraph CORE [" Servicios de Negocio y Consulta "]
+            CMD["«microservice»<br/>Trip Command"]
+            QRY["«microservice»<br/>Trip Query (Active Redundancy)"]
+            ANA["«microservice»<br/>Analytics Ingestion"]
+        end
+
+        BUS{{"«event bus»<br/>Apache Kafka"}}
+    end
+
+    subgraph DATA [" Data Tier (Persistencia Políglota) "]
+        WDB[("«data store»<br/>Command DB (SQL)")]
+        RDB[("«data store»<br/>Read DB / Cache")]
+        SEC[("«data store»<br/>Secret Store (Cifrado)")]
+        DW[("«data store»<br/>Almacén Analítico")]
+    end
+
+    subgraph EXTERNAL [" Sistemas Externos "]
+        MAIL["«external system»<br/>Proveedores de Correo"]
+        EXT["«external system»<br/>APIs Aerolíneas/Hoteles"]
+        DATA_TEAM["«stakeholder»<br/>Equipo de Datos"]
+    end
+
+    %% Conexiones Cliente -> Gateway
+    WEB -->|"HTTPS + JWT"| GW
+    MOB -->|"HTTPS + JWT"| GW
+    GW -.->|"Valida token"| IDP
+
+    %% Conexiones Gateway -> Servicios Internos
+    GW -->|"Commands (REST)"| CMD
+    GW -->|"Queries (REST)"| QRY
+
+    %% Ingesta externa
+    EML <-->|"OAuth (Lectura)"| MAIL
+    EML -->|"Lee tokens"| SEC
+    PRV <-->|"APIs estándar"| EXT
+
+    %% Publicación de eventos al bus
+    EML ==>|"ReservaDetectada"| BUS
+    PRV ==>|"ActualizacionExterna"| BUS
+    CMD ==>|"ViajeActualizado"| BUS
+
+    %% Suscripciones al bus
+    BUS ==>|"Eventos de Ingesta"| CMD
+    BUS ==>|"ViajeActualizado"| QRY
+    BUS ==>|"ViajeActualizado"| ANA
+
+    %% Persistencia
+    CMD --> WDB
+    QRY --> RDB
+    ANA --> DW
+    DATA_TEAM --> DW
+
+#### Leyenda de la Vista C&C:
+
+* **Elementos:** Rectángulos con estereotipos («client app», «gateway», «microservice», «event bus», «data store», «external system»).
+* **Línea simple (`-->`):** Conector síncrono Request-Response (HTTPS / REST).
+* **Línea gruesa (`==>`):** Conector asíncrono Publish-Subscribe a través del Event Bus.
+* **Línea punteada (`-.->`):** Validación de token de seguridad.
+
+#### Flujos de Ejecución Principales:
+
+* **Read Path (Camino de Lectura — QA-2 / QA-3):**
+  Cliente → API Gateway (valida token con IdP) → Trip Query → Read DB / Cache.
+  Es directo y de altísima velocidad (< 800 ms), totalmente desacoplado de la ingesta.
+* **Write Path (Camino de Ingesta Asíncrona — QA-1 / QA-4):**
+  Email / API Externa → Ingestion Service $\Rightarrow$ Event Bus $\Rightarrow$ Trip Command → Command DB $\Rightarrow$ Event Bus $\Rightarrow$ Trip Query (actualiza Read DB) y Analytics Ingestion (actualiza DW).
+  Si la base de escritura o un conector externo se satura, el broker retiene los mensajes y el panel de lectura sigue respondiendo sin interrupciones.
+
+---
+
+### 2. Tabla de Asignación de Responsabilidades (Filmina 29)
+
+| Elemento | Responsabilidad Principal | Táctica / Justificación Arquitectónica |
+| :--- | :--- | :--- |
+| **Front-End Web / Móvil** | Presentación del panel centrado en el viaje, interacción con GPS móvil y almacenamiento local de token. | Separation of concerns (CON-1, QA-11). |
+| **API Gateway** | Único punto de entrada perimetral: terminación TLS, validación de JWT, balanceo y limitación de tasa (rate limit). | Tácticas: Use an intermediary, Limit access (Seguridad y Modificabilidad). |
+| **Identity Provider** | Autenticación de usuarios, registro y firma criptográfica de tokens JWT. | Táctica: Authenticate actors (Seguridad). |
+| **Secret Store** | Almacenamiento seguro y aislado de credenciales y tokens OAuth de casillas de correo. | Tácticas: Encrypt data, Limit access (QA-6, CRN-4). |
+| **Email Ingestion Service** | Sondeo y lectura autorizada de correos, extracción de datos de reservas y publicación de eventos. | Alta cohesión; es el único servicio con acceso al Secret Store. |
+| **Provider Integration Service** | Adaptador hacia APIs de aerolíneas y hoteles; normalización de formatos heterogéneos. | Táctica: Tailor interface (Wrapper) (CON-2, QA-8). |
+| **Trip Command Service** | Lógica de negocio transaccional: consolidación de viajes, deduplicación de reservas y archivado. | Fuente de verdad del dominio; transacciones ACID locales. |
+| **Trip Query Service** | Servicio de consulta desnormalizado para responder lecturas masivas del dashboard en < 800 ms. | Tácticas: Active redundancy, Maintain multiple copies of data (QA-2, QA-4). |
+| **Analytics Ingestion Service** | Transformación y volcado de eventos de viaje hacia el almacén analítico. | Táctica: Manage resources (Aislar analítica de transacciones - CRN-2). |
+| **Event Bus (Apache Kafka)** | Colchón asíncrono para absorción de picos y desacoplamiento temporal de eventos. | Táctica: Manage work requests (Escalabilidad QA-5 y Resiliencia CRN-3). |
+
+> **Por qué importa:** Cada elemento tiene una responsabilidad única y bien delimitada (High Cohesion), desacoplada de los demás (Low Coupling), lo que evita la deuda técnica y garantiza que una falla en la ingesta jamás tumbe el panel de lectura.
