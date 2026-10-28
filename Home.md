@@ -3,10 +3,13 @@
 Diseño de la arquitectura del sistema **Trotamundos** aplicando **ADD (Attribute-Driven Design)**, documentado con **ADRs (formato MADR)** y vistas arquitectónicas, más un prototipo desarrollado con enfoque *spec-driven*.
 
 ## Integrantes
+
 | Nombre | Usuario GitHub |
 |---|---|
-|  |  |
-|  |  |
+| Liz Ortellado |  |
+| Valentin Berthelot |  |
+| Malena Camio |  |
+| Fiorella Ferreri |  |
 
 ## Índice
 
@@ -17,9 +20,10 @@ Diseño de la arquitectura del sistema **Trotamundos** aplicando **ADD (Attribut
    - [Utility tree](https://github.com/lortellado/INGENIERIA-DE-SOFTWARE/wiki/Utility-tree)
    - [Restricciones y concerns](https://github.com/lortellado/INGENIERIA-DE-SOFTWARE/wiki/Analisis-inicial#restricciones-constraints)
 2. [Iteraciones ADD](https://github.com/lortellado/INGENIERIA-DE-SOFTWARE/wiki/Iteracion-1)
-3. [ADRs](https://github.com/lortellado/INGENIERIA-DE-SOFTWARE/wiki/ADRs) *(pendiente)*
-4. Vistas arquitectónicas *(pendiente)*
-5. Prototipo *(pendiente)*
+3. [ADR-IT1](https://github.com/lortellado/INGENIERIA-DE-SOFTWARE/wiki/ADRs-IT1) 
+4. [ADR-IT2](https://github.com/lortellado/INGENIERIA-DE-SOFTWARE/wiki/ADRs-IT2) 
+5. Vistas arquitectónicas *(pendiente)*
+6. Prototipo *(pendiente)*
 
 ## Entregas
 | Entrega | Fecha | Contenido |
