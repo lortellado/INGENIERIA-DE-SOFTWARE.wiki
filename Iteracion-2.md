@@ -232,6 +232,14 @@ sequenceDiagram
 | `Viaje` (Entidad) | `agregarOActualizarReserva(Reserva)` | Método de Dominio | Unifica reservas repetidas por PNR (CRN-6). |
 | `TripEventPublisher` | `publicarViajeActualizado(UUID, UUID)` | Evento Asíncrono | Emite `TripUpdated` particionado por `traveler_id`. |
 
+ ### Decisiones registradas (ADRs)                                                                                          
+                                                                                                                                  
+    - ADR-005: clientes web y móvil (SPA y app móvil desacoplada)                                                                 
+    - ADR-011: modelo de dominio rico con agregador raíz Viaje en Command Service                                                 
+    - ADR-012: arquitectura de referencia Service Application en capas                                                            
+    - ADR-013: persistencia políglota (PostgreSQL en Command y base documental en Query)                                          
+    - ADR-014: documentación de APIs REST con Swagger/OpenAPI  
+
 ## Step 7: Análisis y Design Kanban
 
 En este paso final revisamos el cumplimiento del objetivo de la iteración, actualizamos el tablero de progreso del diseño arquitectónico (*Design Kanban*) y dejamos fijado el hito del prototipo ejecutable (MVP).
