@@ -16,7 +16,5 @@ En esta segunda iteración partimos del estado del *Design Kanban* obtenido al f
 
 * **Iteration Goal:** **Definir las estructuras de software internas, el modelo de dominio y los contratos de interfaz que soportan la funcionalidad primaria (UC1, UC4 y UC9).**
 
-### Justificación Metodológica (Kazman Cap. 4 / Filmina 32)
+### Justificación Metodológica 
 Una vez establecido el esqueleto macro en la Iteración 1, la arquitectura debe descender a definir las **unidades de implementación**: cómo se estructuran las clases, cómo se organizan las capas lógicas de cada servicio y cuáles son los contratos exactos de datos.
-
-Sin un **Modelo de Dominio** sólido y formalizado (*Spec-driven*), el código del prototipo terminaría siendo caótico, desorganizado y sin trazabilidad con los requerimientos.
