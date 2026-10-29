@@ -1,159 +1,38 @@
+# Índice de ADRs
 
-# ADR-011: Modelo de Dominio Rico con Agregador Raíz "Viaje" en el Command Service
+Registro de todas las decisiones de arquitectura del sistema Trotamundos, en formato MADR. Cada ADR indica los drivers que atiende y se enlaza con las decisiones relacionadas de otras iteraciones.
 
-* **Estado:** aceptado
-* **Fecha:** 2026-10-28
-* **Decisores:** Equipo de Arquitectura Trotamundos
-* **Iteración ADD:** Iteración 2
+| ADR | Título | Iteración | Estado |
+|---|---|---|---|
+| [ADR-001](ADRs-IT1#adr-001) | Descomposición del back-end en microservicios | 1 | Aceptado |
+| [ADR-002](ADRs-IT1#adr-002) | Separación de escritura y lectura (CQRS) | 1 | Aceptado |
+| [ADR-003](ADRs-IT1#adr-003) | Bus de eventos publish-subscribe (Kafka) | 1 | Aceptado |
+| [ADR-004](ADRs-IT1#adr-004) | API Gateway como único punto de entrada | 1 | Aceptado |
+| [ADR-005](ADRs-IT1#adr-005) | Identity Provider con tokens JWT | 1 | Aceptado |
+| [ADR-006](ADRs-IT1#adr-006) | Bóveda de secretos y OAuth para correos | 1 | Aceptado |
+| [ADR-007](ADRs-IT1#adr-007) | Pipeline analítico desacoplado | 1 | Aceptado |
+| [ADR-008](ADRs-IT1#adr-008) | Redundancia activa multi-AZ | 1 | Aceptado |
+| [ADR-009](ADRs-IT1#adr-009) | Monitoreo de salud de instancias | 1 | Aceptado |
+| [ADR-010](ADRs-IT2#adr-010) | Clientes web (SPA) y móvil | 2 | Aceptado |
+| [ADR-011](ADRs-IT2#adr-011) | Modelo de dominio rico con `Viaje` como raíz | 2 | Aceptado |
+| [ADR-012](ADRs-IT2#adr-012) | Arquitectura de referencia Service Application | 2 | Aceptado |
+| [ADR-013](ADRs-IT2#adr-013) | Persistencia políglota | 2 | Aceptado |
+| [ADR-014](ADRs-IT2#adr-014) | Documentación de APIs *code-first* | 2 | Reemplazado por ADR-026 |
+| [ADR-015](ADRs-IT3#adr-015) | Ingesta de correos por notificaciones push | 3 | Aceptado |
+| [ADR-016](ADRs-IT3#adr-016) | Transactional Outbox y eventos autocontenidos | 3 | Aceptado |
+| [ADR-017](ADRs-IT3#adr-017) | Resiliencia de mensajería y ante proveedores | 3 | Aceptado |
+| [ADR-018](ADRs-IT3#adr-018) | Replicación, failover y degradación controlada | 3 | Aceptado |
+| [ADR-019](ADRs-IT3#adr-019) | Autoescalado, particionado, control de carga y caché | 3 | Aceptado |
+| [ADR-020](ADRs-IT3#adr-020) | Multirregión activo-activo con región home | 3 | Aceptado |
+| [ADR-021](ADRs-IT3#adr-021) | Monitoreo de SLOs y frescura | 3 | Aceptado |
+| [ADR-022](ADRs-IT4#adr-022) | Anti-Corruption Layer y validación de mensajes | 4 | Aceptado |
+| [ADR-023](ADRs-IT4#adr-023) | Parsers como plugins y modelo de reserva extensible | 4 | Aceptado |
+| [ADR-024](ADRs-IT4#adr-024) | Seguridad de correos: filtro, cifrado y auditoría | 4 | Aceptado |
+| [ADR-025](ADRs-IT4#adr-025) | Compartir itinerarios con designados | 4 | Aceptado |
+| [ADR-026](ADRs-IT4#adr-026) | Contratos *spec-first* (OpenAPI y AsyncAPI) | 4 | Aceptado |
+| [ADR-027](ADRs-IT4#adr-027) | Integración con agencia y tareas programadas | 4 | Aceptado |
+| [ADR-028](ADRs-IT4#adr-028) | Anonimización de datos analíticos | 4 | Aceptado |
+| [ADR-029](ADRs-IT4#adr-029) | Internacionalización y GPS | 4 | Aceptado |
+| [ADR-030](ADRs-IT4#adr-030) | Escalado programado | 4 | Aceptado |
 
-## Contexto y problema
-Las reservas de transporte y alojamiento ingresan al sistema desde múltiples fuentes heterogéneas (correos parseados, APIs de aerolíneas y cargas manuales). Existe un alto riesgo de inconsistencia y duplicación de reservas (CRN-6) si un mismo itinerario arriba por varias vías. Se requiere modelar el negocio asegurando que las reglas de consolidación y deduplicación estén encapsuladas y aisladas de la infraestructura.
-
-## Drivers de la decisión
-* **CRN-6:** Lógica para unificar reservas repetidas y evitar duplicados.
-* **UC1:** Ingesta y escaneo automático de reservas por correo.
-* **UC4:** Visualización consolidada del viaje.
-* **UC9:** Ingesta de detalles y cambios desde APIs de terceros.
-* **Mantenibilidad:** Evitar deuda técnica y dispersión de lógica de negocio ("No hay atajos").
-
-## Opciones consideradas
-* **Opción 1:** Modelo de Dominio Anémico (CRUD plano con solo atributos y getters/setters; lógica dispersa en servicios).
-* **Opción 2:** Modelo de Dominio Rico con "Viaje" como Aggregate Root en el Command Service.
-* **Opción 3:** Lógica de deduplicación delegada exclusivamente en restricciones únicas de la base de datos.
-
-## Decisión
-Opción elegida: **"Opción 2: Modelo de Dominio Rico con Viaje como Aggregate Root en el Trip Command Service"**, porque garantiza alta cohesión, encapsulamiento estricto y testeabilidad unitaria sin dependencias externas. La regla para comparar códigos PNR (`esMismaReserva`) y fusionar datos repetidos pertenece conceptualmente a la entidad del viaje.
-
-### Consecuencias
-* Positivas:
-  * Las reglas de negocio (invariantes de fechas, estados, deduplicación) están centralizadas en la clase `Viaje`.
-  * Fácilmente testeable mediante pruebas unitarias puras sin levantar base de datos ni Kafka.
-* Negativas:
-  * Requiere mapeo objeto-relacional entre las entidades y las tablas SQL.
-
-## Pros y contras de las opciones
-* **Opción 1 (Anémico):** Bueno porque es rápido de codificar al inicio. Malo porque la lógica de deduplicación queda repetida en múltiples controladores y workers.
-* **Opción 2 (Dominio Rico):** Bueno porque protege los invariantes del viaje de forma atómica en memoria antes de persistir. Malo porque requiere mayor disciplina de diseño.
-* **Opción 3 (Solo Base de Datos):** Bueno porque la base rechaza duplicados por clave. Malo porque no permite fusionar ni enriquecer datos de reservas preexistentes (solo falla por error).
-
-## Enlaces
-* Relacionado con ADR-001 (Microservicios)
-* Relacionado con ADR-012 (Arquitectura Service Application)
-* Relacionado con ADR-013 (Persistencia Políglota)
-# ADR-012: Adopción de la Arquitectura de Referencia "Service Application" en Capas
-
-* **Estado:** aceptado
-* **Fecha:** 2026-10-28
-* **Decisores:** Equipo de Arquitectura Trotamundos
-* **Iteración ADD:** Iteración 2
-
-## Contexto y problema
-Los microservicios de back-end carecen de interfaz de usuario propia: se comunican exclusivamente mediante APIs REST sincrónicas y eventos asíncronos en Kafka. Se requiere una estructura interna estandarizada para organizar el código de cada servicio, separando las responsabilidades de red, lógica de negocio y persistencia.
-
-## Drivers de la decisión
-* **Evolucionabilidad y Mantenibilidad:** Capacidad de cambiar componentes de infraestructura sin tocar la lógica del dominio.
-* **CRN-1:** Establecer estructuras internas ordenadas y reproducibles.
-* **Trazabilidad metodológica:** Alineación con las arquitecturas de referencia de la cátedra (filmina 33).
-
-## Opciones consideradas
-* **Opción 1:** Arquitectura Plana (controladores que hacen llamadas directas a la base de datos).
-* **Opción 2:** Service Application Reference Architecture (Capas: API Layer -> Business Layer -> Data Layer).
-* **Opción 3:** Arquitectura Hexagonal completa (puertos y adaptadores formales en cada interfaz).
-
-## Decisión
-Opción elegida: **"Opción 2: Service Application Reference Architecture"**, porque proporciona la separación de responsabilidades estándar para servicios sin UI. La capa API gestiona HTTP/Kafka; la capa de negocio coordina el modelo de dominio; y la capa de datos encapsula el acceso a base de datos mediante repositorios.
-
-### Consecuencias
-* Positivas:
-  * Estructura homogénea y predecible en todos los microservicios.
-  * Controladores delgados (*thin controllers*), sin SQL ni lógica compleja.
-  * El modelo de dominio es independiente del protocolo de transporte.
-* Negativas:
-  * Requiere mapeo explícito de objetos entre capas (DTOs a Entidades).
-
-## Pros y contras de las opciones
-* **Opción 1 (Plana):** Bueno porque reduce archivos iniciales. Malo porque acopla el código al framework y anula los tests unitarios reales.
-* **Opción 2 (Service Application):** Bueno porque es el estándar industrial para APIs empresariales y aísla Kafka de la lógica de negocio. Malo porque suma clases intermedias.
-* **Opción 3 (Hexagonal pura):** Bueno para independencia extrema. Malo porque introduce una sobrecarga de abstracción desproporcionada para el alcance del MVP.
-
-## Enlaces
-* Relacionado con ADR-011 (Modelo de Dominio)
-* Relacionado con ADR-013 (Persistencia Políglota)
-# ADR-013: Persistencia Políglota — Base Relacional (PostgreSQL) para Command y Base Documental (MongoDB/Redis) para Query
-
-* **Estado:** aceptado
-* **Fecha:** 2026-10-28
-* **Decisores:** Equipo de Arquitectura Trotamundos
-* **Iteración ADD:** Iteración 2
-
-## Contexto y problema
-La separación CQRS (ADR-002) exige definir la estrategia de almacenamiento concreta para cada camino. El flujo de escritura (Command) requiere transacciones ACID para evitar inconsistencias al unificar reservas. El flujo de consulta (Query) debe soportar 2 millones de usuarios semanales y responder el panel en < 800 ms (QA-2) y < 1,4 s en móvil (QA-3), sin degradarse por escrituras masivas.
-
-## Drivers de la decisión
-* **QA-2 / QA-3:** Latencia de lectura < 800 ms en web y < 1,4 s en móvil.
-* **QA-4:** Disponibilidad 99,988 % (aislamiento de fallas en lectura).
-* **QA-5:** Escalabilidad para 15 millones de cuentas y picos de 5x.
-* **CRN-6:** Consistencia transaccional para unificar reservas sin condiciones de carrera.
-
-## Opciones consideradas
-* **Opción 1:** Base de Datos Relacional Única compartida para Command y Query con réplicas de lectura.
-* **Opción 2:** Persistencia Políglota — Base Relacional (PostgreSQL) en Command + Base No Relacional/Documental (MongoDB o Redis) en Query.
-* **Opción 3:** Base NoSQL única para ambos caminos.
-
-## Decisión
-Opción elegida: **"Opción 2: Persistencia Políglota — PostgreSQL para Command y Almacén Documental para Query"**, porque capitaliza las ventajas de cada tecnología según el caso de uso: transacciones ACID para consolidar de forma atómica en escritura, y documentos JSON precalculados en lectura para resolver consultas en `O(1)` sin costosos *JOINs*.
-
-### Consecuencias
-* Positivas:
-  * El panel de lectura cumple holgadamente los < 800 ms al evitar *JOINs* relacionales pesados.
-  * Si la base relacional experimenta mantenimiento o lentitud, las consultas de usuarios no se interrumpen (QA-4).
-  * Escalabilidad independiente de bajo costo para absorber tráfico masivo de lectura.
-* Negativas:
-  * Introduce consistencia eventual entre la escritura en PostgreSQL y la proyección en el modelo de lectura vía Kafka.
-  * Requiere operar dos motores de base de datos distintos.
-
-## Pros y contras de las opciones
-* **Opción 1 (Relacional única con réplicas):** Bueno porque usa un solo motor. Malo porque las consultas de lectura siguen atadas a *JOINs* entre tablas normalizadas, arriesgando la cota de 800 ms bajo concurrencia.
-* **Opción 2 (Políglota):** Bueno porque optimiza cada base para su función (ACID para escribir, sin *JOINs* para leer). Malo porque agrega sincronización asíncrona por broker.
-* **Opción 3 (NoSQL única):** Bueno por stack unificado. Malo porque la falta de transacciones ACID relacionales complica evitar duplicados ante reservas concurrentes.
-
-## Enlaces
-* Relacionado con ADR-002 (Modelo de lectura separado / CQRS)
-* Relacionado con ADR-003 (Comunicación por eventos Kafka)
-* Relacionado con ADR-011 (Modelo de Dominio)
-# ADR-014: Documentación de APIs REST con Swagger/OpenAPI y Eventos JSON en Kafka
-
-* **Estado:** aceptado
-* **Fecha:** 2026-10-28
-* **Decisores:** Equipo de Arquitectura Trotamundos
-* **Iteración ADD:** Iteración 2
-
-## Contexto y problema
-Los microservicios de Trotamundos exponen endpoints REST y publican/consumen eventos en Kafka. Se requiere una forma estándar, accesible y visual de documentar los contratos de las APIs REST para permitir pruebas interactivas durante el desarrollo del prototipo ejecutable (MVP), alineándose con las directivas de la cátedra (filmina 35).
-
-## Drivers de la decisión
-* **CRN-5:** Selección de herramientas para documentación de APIs (filmina 35).
-* **CON-2:** Uso de APIs estándar para integración con clientes y terceros.
-* **QA-8:** Interoperabilidad y claridad en el intercambio de datos.
-* **Criterios de evaluación del TPE:** Capacidad de probar interactivamente el prototipo.
-
-## Opciones consideradas
-* **Opción 1:** Sin documentación formal (código puro sin herramientas interactivas).
-* **Opción 2:** REST + JSON documentado con Swagger / OpenAPI (Filmina 35) y esquemas JSON para Kafka.
-* **Opción 3:** Documentación manual estática en páginas de la Wiki o archivos de texto.
-
-## Decisión
-Opción elegida: **"Opción 2: REST + JSON documentado con Swagger / OpenAPI y esquemas JSON para Kafka"**, porque sigue al pie de la letra la directiva de la filmina 35 de la cátedra. Permite que cualquier desarrollador o docente pruebe los endpoints directamente desde el navegador mediante Swagger UI (`/swagger-ui`), sin sobrecarga operativa.
-
-### Consecuencias
-* Positivas:
-  * Los endpoints REST quedan documentados interactivamente y autogenerados a partir del código.
-  * Facilita demostraciones y pruebas del prototipo sin depender de herramientas externas como Postman.
-  * Para Kafka, alcanza con definir el formato JSON estandarizado del mensaje, manteniendo el diseño simple.
-* Negativas:
-  * Requiere agregar la librería de Swagger/Springdoc en los proyectos de microservicios.
-
-## Pros y contras de las opciones
-* **Opción 1 (Sin documentación):** Bueno porque no suma librerías. Malo porque dificulta evaluar el prototipo y contradice las recomendaciones de la cátedra.
-* **Opción 2 (Swagger/OpenAPI):** Bueno porque está validado en la filmina 35 y expone la UI web para pruebas inmediatas. Malo porque exige mantener las anotaciones al día.
-* **Opción 3 (Manual en Wiki):** Bueno porque es texto libre. Malo porque se desactualiza rápido y no permite probar endpoints en vivo.
+Plantilla utilizada: [ADR-000](ADR-000-Plantilla).
