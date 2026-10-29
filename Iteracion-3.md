@@ -136,7 +136,109 @@ Siguiendo el principio *"let risk be your guide"*, se eligen primero QA-1, QA-4 
 
 > **Criterio rector de la iteración:** Ningún punto único de falla, capacidad elástica y ningún evento perdido.
 
-## Paso 3 — Elementos a refinar
+## Paso 3 — Elementos a refinar   
+## Step 3: Elementos a refinar
+
+### 1. Elementos Seleccionados
+
+A diferencia de las iteraciones anteriores (el sistema completo en la Iteración 1; las capas internas de los servicios en la Iteración 2), en esta iteración se refinan los **elementos de los que depende el comportamiento en runtime**: la infraestructura, los datos, los conectores y los servicios que interactúan con sistemas externos.
+
+| Elemento | Origen | Qué se refina | Drivers |
+|---|---|---|---|
+| **Infraestructura de despliegue** | Iteración 1 (solo "contenedores Multi-AZ") | Regiones, zonas de disponibilidad, nodos y balanceo de carga. Asignación de cada componente a la infraestructura. | QA-4, QA-5, QA-10, CON-4 |
+| **Command DB y Read DB** | Iteración 2 (PostgreSQL y base documental) | Replicación, failover y particionado de los datos. | QA-4, QA-5 |
+| **Bus de Eventos (Kafka)** | Iteración 1 | Replicación del broker y manejo de mensajes fallidos. | QA-4, CRN-11 |
+| **Conector Trip Command → Trip Query** | Iteración 2 (evento `TripUpdated`) | Publicación confiable del evento y su contenido. | QA-1, QA-4, CRN-12 |
+| **Email Ingestion Service** | Iteración 1 | Estrategia de detección de correos nuevos (no el parseo, que se difiere a la Iteración 4). | QA-1, QA-5, CON-5 |
+| **Provider Integration Service** | Iteración 1 | Comportamiento ante proveedores lentos o caídos. | CRN-3, QA-1 |
+| **Trip Query Service y clientes** | Iteraciones 1 y 2 | Caché del modelo de lectura y distribución del contenido estático. | QA-2, QA-3, CRN-10 |
+| **API Gateway** | Iteración 1 | Protección ante sobrecarga. | QA-5 |
+
+---
+
+### 2. Tipo de Refinamiento
+
+* **Asignación a infraestructura (*Allocation*):** Por primera vez se ubican los componentes sobre nodos físicos, zonas y regiones, lo que da origen a la **vista de despliegue**.
+* **Replicación de elementos:** Se multiplican instancias de servicios, bases y broker para eliminar puntos únicos de falla.
+* **Refinamiento de conectores:** Se redefine cómo se comunican Command y Query, y la ingesta con los sistemas externos.
+
+---
+
+### 3. Justificación Metodológica
+
+Las tácticas de disponibilidad, escalabilidad y frescura actúan sobre **dónde corren** los componentes, **cuántas copias** existen y **cómo se comunican**, no sobre su lógica de negocio. Por eso se refinan la infraestructura, los datos y los conectores, mientras que el **modelo de dominio y la arquitectura en capas definidos en la Iteración 2 no se modifican**. Esto confirma que las decisiones estructurales previas eran correctas y mantiene la estabilidad del diseño.
+
+---
+
+### 4. Elementos a Refinar sobre la Vista C&C
+
+```mermaid
+flowchart TD
+    subgraph CLIENTS [" Application Tier (Clientes Públicos) "]
+        WEB["Front-End Web (RIA)"]
+        MOB["Front-End Móvil (GPS)"]
+    end
+
+    subgraph PERIMETER [" API Tier (Perímetro Seguro) "]
+        GW["API Gateway"]
+        IDP["Identity Provider"]
+    end
+
+    subgraph BACKEND [" Product Services Tier (Red Privada) "]
+        direction TB
+
+        subgraph INGESTION [" Servicios de Ingesta "]
+            EML["Email Ingestion"]
+            PRV["Provider Integration"]
+        end
+
+        subgraph CORE [" Servicios de Negocio y Consulta "]
+            CMD["Trip Command"]
+            QRY["Trip Query"]
+            ANA["Analytics Ingestion"]
+        end
+
+        BUS{{"Apache Kafka Event Bus"}}
+    end
+
+    subgraph DATA [" Data Tier (Persistencia Políglota) "]
+        WDB[("Command DB (SQL)")]
+        RDB[("Read DB / Cache")]
+        SEC[("Secret Store (Cifrado)")]
+        DW[("Almacén Analítico")]
+    end
+
+    subgraph EXTERNAL [" Sistemas Externos "]
+        MAIL["Proveedores de Correo"]
+        EXT["APIs Aerolíneas/Hoteles"]
+    end
+
+    WEB -->|"HTTPS + JWT"| GW
+    MOB -->|"HTTPS + JWT"| GW
+    GW -.->|"Valida token"| IDP
+    GW -->|"Commands (REST)"| CMD
+    GW -->|"Queries (REST)"| QRY
+
+    EML <-->|"OAuth"| MAIL
+    EML -->|"Lee tokens"| SEC
+    PRV <-->|"APIs estándar"| EXT
+
+    EML ==>|"ReservationDetected"| BUS
+    PRV ==>|"ReservationDetected"| BUS
+    BUS ==> CMD
+    CMD ==>|"TripUpdated"| BUS
+    BUS ==> QRY
+    BUS ==> ANA
+
+    CMD --> WDB
+    QRY --> RDB
+    ANA --> DW
+
+    classDef refinar fill:#FAECE7,stroke:#D85A30,stroke-width:2px,color:#712B13
+    class GW,EML,PRV,CMD,QRY,BUS,WDB,RDB refinar
+```
+
+> **Leyenda:** Los elementos resaltados son los que se refinan en esta iteración. Identity Provider, Secret Store, Analytics Ingestion y el Almacén Analítico se mantienen sin cambios (su refinamiento corresponde a la Iteración 4). La **infraestructura de despliegue**, que no aparece en esta vista porque es estructura de asignación, se refina por completo y se documentará en la vista de despliegue del Step 6.
 
 ## Paso 4 — Conceptos de diseño elegidos (patrones / tácticas)
 | Concepto | Driver que atiende | ADR |
