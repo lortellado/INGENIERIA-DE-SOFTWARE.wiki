@@ -308,10 +308,296 @@ La región "home" combina lo mejor: todas las regiones atienden tráfico, pero l
 > * **Dependencia de los mecanismos push de los proveedores:** Las suscripciones de notificación vencen y deben renovarse periódicamente. Se registra como nuevo concern.
 > * **Datos levemente desactualizados en caché:** Acotado por la invalidación por evento y dentro de la cota de 5 minutos de QA-1.
 
-## Paso 5 — Instanciación de elementos y responsabilidades
+## Step 5: Instanciación
 
-## Paso 6 — Vistas y decisiones registradas
+En este paso llevamos las decisiones del Step 4 a componentes concretos. Solo se describen los elementos nuevos o modificados; el resto se mantiene como en las iteraciones anteriores.
 
-## Paso 7 — Análisis y revisión de drivers (kanban)
-| Driver | No abordado | Parcialmente | Completamente | Decisión |
-|---|---|---|---|---|
+### 1. Componentes Nuevos
+
+* **Webhook Receiver:** Componente del perímetro que recibe las notificaciones push de los proveedores de correo (Gmail, Microsoft Graph) y los webhooks de los proveedores de viajes. Solo valida y responde rápido; publica un evento `MailboxChanged` o `ProviderUpdateReceived` en Kafka y no hace ningún procesamiento. Lo separamos de los servicios de ingesta porque los proveedores esperan una respuesta inmediata, y si tardamos, reintentan o dan de baja la suscripción. (D1)
+* **Outbox Relay:** Proceso que lee la tabla `outbox` de la Command DB y publica los eventos pendientes en Kafka, marcándolos como enviados. Se despliega aparte de Trip Command para que una falla en la publicación no afecte la escritura. (D2)
+* **Caché de lectura (Redis):** Guarda los itinerarios más consultados. Trip Query lee primero de acá y, si no encuentra el dato, va a la Read DB. Se invalida con cada `TripUpdated`. (D11)
+* **CDN:** Distribuye los archivos estáticos de la web y de la app desde el punto más cercano al usuario. (D11)
+* **Stack de observabilidad:** Recolección de métricas, trazas distribuidas y alertas (ej. Prometheus, Grafana y OpenTelemetry). (D13)
+
+### 2. Componentes Modificados
+
+* **Email Ingestion Service:** Deja de sondear casillas. Consume `MailboxChanged`, pide al proveedor solo los mensajes nuevos de esa casilla y sigue con el flujo de la Iteración 1. Para casillas IMAP genéricas se mantiene una conexión IDLE, que también avisa ante correos nuevos. Además, ejecuta un sondeo de reconciliación cada 6 horas para recuperar notificaciones perdidas. (D1)
+* **Provider Integration Service:** Cada proveedor tiene su propio pool de conexiones (bulkhead), un timeout por llamada y un circuit breaker. Los proveedores con webhooks se atienden vía Webhook Receiver; los que no, se consultan periódicamente. (D5)
+* **Trip Command Service:** Guarda el viaje y el evento en la tabla `outbox` en la misma transacción. Ya no publica directo en Kafka. Registra los `eventId` procesados para descartar duplicados. (D2, D4)
+* **Trip Query Service:** Actualiza su proyección a partir del contenido del evento, sin consultar a Trip Command. Ignora eventos con una versión menor a la que ya tiene. (D3, D4)
+* **API Gateway:** Incorpora límites de pedidos por usuario y descarte priorizado ante sobrecarga. (D10)
+
+### 3. Datos y Mensajería
+
+| Elemento | Configuración | Decisión |
+|---|---|---|
+| Command DB (PostgreSQL) | Primario + réplica sincrónica en otra zona, failover automático (ej. Patroni). Réplica asíncrona en la región secundaria. | D6, D12 |
+| Read DB (documental) | Particionada por `traveler_id`, con réplicas en 3 zonas. | D6, D9 |
+| Kafka | 3 brokers en 3 zonas, factor de replicación 3, mínimo 2 réplicas confirmadas. Topics particionados por `traveler_id`. Cada topic tiene su DLQ (ej. `trip-updated.dlq`). | D4, D6, D9 |
+
+**Formato del evento `TripUpdated`** (resumen; el contrato completo se especifica en AsyncAPI en la Iteración 4):
+
+```json
+{
+  "eventId": "uuid",
+  "tripId": "uuid",
+  "travelerId": "uuid",
+  "version": 7,
+  "sourceTimestamp": "2026-11-02T14:03:10Z",
+  "occurredAt": "2026-11-02T14:03:42Z",
+  "trip": { "nombre": "...", "fechaInicio": "...", "fechaFin": "...", "reservas": [ ... ] }
+}
+```
+
+`version` permite descartar eventos viejos o repetidos, y `sourceTimestamp` (momento en que el cambio ocurrió en la fuente externa) permite medir la frescura real de QA-1.
+
+### 4. Despliegue
+
+* Todos los servicios corren en contenedores sobre un orquestador (ej. Kubernetes) con autoescalado: Gateway y Trip Query por CPU y pedidos por segundo; consumidores de Kafka por lag. (D8)
+* Cada región tiene 3 zonas de disponibilidad con todos los servicios replicados. Un balanceador global envía a cada usuario a su región "home" y, si esa región no responde, a la secundaria. (D12)
+
+
+## Step 6: Sketch de vistas y registro de decisiones
+
+### 1. Vista de Despliegue
+
+```mermaid
+flowchart TD
+    USER["Usuarios Web / Móvil"]
+    PROV["Proveedores de correo y viajes"]
+
+    subgraph GLOBAL [" Capa Global "]
+        GLB["Balanceador Global<br/>(ruteo a región home)"]
+        CDN["CDN<br/>(contenido estático)"]
+    end
+
+    subgraph REGA [" Región A (home) "]
+        direction LR
+        subgraph AZ1 [" Zona 1 "]
+            K1["Nodos K8s<br/>Gateway, Webhook Receiver,<br/>Query, Command, Ingestion"]
+            PG1[("PostgreSQL<br/>Primario")]
+            KB1{{"Kafka Broker 1"}}
+        end
+        subgraph AZ2 [" Zona 2 "]
+            K2["Nodos K8s<br/>(réplicas de servicios)"]
+            PG2[("PostgreSQL<br/>Réplica sincrónica")]
+            KB2{{"Kafka Broker 2"}}
+        end
+        subgraph AZ3 [" Zona 3 "]
+            K3["Nodos K8s<br/>(réplicas de servicios)"]
+            RD[("Read DB + Redis<br/>(réplicas en 3 zonas)")]
+            KB3{{"Kafka Broker 3"}}
+        end
+    end
+
+    subgraph REGB [" Región B (secundaria) "]
+        RB["Misma topología<br/>de 3 zonas"]
+        PGB[("PostgreSQL<br/>Réplica asíncrona")]
+    end
+
+    USER --> CDN
+    USER -->|"HTTPS"| GLB
+    PROV -->|"Push / Webhooks"| GLB
+    GLB --> K1
+    GLB --> K2
+    GLB --> K3
+    GLB -.->|"Failover regional"| RB
+    PG1 -->|"Replicación sincrónica"| PG2
+    PG1 -.->|"Replicación asíncrona"| PGB
+```
+
+**Leyenda:** Línea continua = tráfico o replicación normal. Línea punteada = camino usado ante falla o replicación asíncrona.
+
+Lo que muestra la vista: ningún componente tiene una sola copia (QA-4). Perder una zona entera deja dos funcionando, y perder una región deja la secundaria. Los usuarios llegan primero a la CDN para el contenido estático (QA-3) y al balanceador global para los datos (QA-10).
+
+---
+
+### 2. Diagrama de Secuencia: Cancelación de Vuelo Visible en < 5 min (QA-1)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant AER as Aerolínea
+    participant WR as Webhook Receiver
+    participant BUS as Kafka
+    participant PRV as Provider Integration
+    participant CMD as Trip Command
+    participant DB as Command DB + Outbox
+    participant REL as Outbox Relay
+    participant QRY as Trip Query
+    participant CACHE as Redis
+
+    AER->>WR: Webhook "vuelo cancelado"
+    WR-->>AER: 202 Accepted
+    WR->>BUS: ProviderUpdateReceived
+    BUS->>PRV: Consume evento
+    PRV->>AER: GET detalle de la reserva (timeout + circuit breaker)
+    AER-->>PRV: Datos de la reserva
+    PRV->>BUS: ReservationDetected (estado CANCELADA)
+    BUS->>CMD: Consume evento
+    Note over CMD: Descarta si el eventId ya fue procesado
+    CMD->>DB: Transacción: actualiza Viaje + inserta en outbox
+    REL->>DB: Lee eventos pendientes
+    REL->>BUS: TripUpdated (viaje completo, version 8)
+    BUS->>QRY: Consume evento
+    QRY->>QRY: Actualiza proyección (si version > actual)
+    QRY->>CACHE: Invalida itinerario del viajero
+```
+
+---
+
+### 3. Diagrama de Secuencia: Caída de la Zona del PostgreSQL Primario (QA-4)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant MON as Monitor (heartbeat)
+    participant PG1 as PostgreSQL Primario (Zona 1)
+    participant PG2 as PostgreSQL Réplica (Zona 2)
+    participant CMD as Trip Command
+    participant BUS as Kafka
+    participant QRY as Trip Query
+    actor USR as Viajero
+
+    MON->>PG1: Heartbeat
+    Note over PG1: Zona 1 cae
+    MON->>MON: Sin respuesta tras 3 intentos
+    MON->>PG2: Promover a primario
+    PG2-->>MON: Promovido (sin pérdida de datos, réplica sincrónica)
+    MON->>CMD: Actualiza dirección del primario
+    Note over BUS: Mientras tanto, los eventos se acumulan en Kafka
+    CMD->>BUS: Retoma el consumo pendiente
+    USR->>QRY: GET itinerario
+    QRY-->>USR: 200 OK (el camino de lectura nunca se interrumpió)
+```
+
+---
+
+### 4. Vista C&C Actualizada
+
+```mermaid
+flowchart TD
+    subgraph CLIENTS [" Application Tier "]
+        WEB["Front-End Web"]
+        MOB["Front-End Móvil"]
+    end
+
+    subgraph PERIMETER [" API Tier "]
+        CDN["CDN"]
+        GW["API Gateway<br/>(rate limit)"]
+        WR["Webhook Receiver"]
+    end
+
+    subgraph BACKEND [" Product Services Tier "]
+        EML["Email Ingestion"]
+        PRV["Provider Integration<br/>(circuit breaker)"]
+        CMD["Trip Command"]
+        REL["Outbox Relay"]
+        QRY["Trip Query"]
+        BUS{{"Kafka (RF=3) + DLQs"}}
+    end
+
+    subgraph DATA [" Data Tier "]
+        WDB[("Command DB + Outbox")]
+        CACHE[("Redis")]
+        RDB[("Read DB")]
+    end
+
+    EXT["Proveedores de correo y viajes"]
+
+    WEB --> CDN
+    WEB -->|"HTTPS + JWT"| GW
+    MOB -->|"HTTPS + JWT"| GW
+    EXT -->|"Push / Webhooks"| WR
+    GW -->|"Commands"| CMD
+    GW -->|"Queries"| QRY
+
+    WR ==>|"MailboxChanged / ProviderUpdateReceived"| BUS
+    BUS ==> EML
+    BUS ==> PRV
+    EML <-->|"Lee mensajes nuevos"| EXT
+    PRV <-->|"APIs estándar"| EXT
+    EML ==>|"ReservationDetected"| BUS
+    PRV ==>|"ReservationDetected"| BUS
+    BUS ==> CMD
+    CMD --> WDB
+    REL -->|"Lee pendientes"| WDB
+    REL ==>|"TripUpdated"| BUS
+    BUS ==> QRY
+    QRY --> CACHE
+    QRY --> RDB
+
+    classDef nuevo fill:#E1F5EE,stroke:#1D9E75,stroke-width:2px,color:#085041
+    class CDN,WR,REL,CACHE nuevo
+```
+
+**Leyenda:** Se mantienen las convenciones de la Iteración 1 (línea simple = síncrono, línea gruesa = asíncrono por Kafka). En verde, los componentes nuevos de esta iteración. Identity Provider, Secret Store y Analytics no cambian y se omiten para simplificar.
+
+---
+
+### 5. Decisiones Registradas (ADRs)
+
+| ADR | Título | Decisiones |
+|---|---|---|
+| ADR-015 | Ingesta de correos por notificaciones push | D1 |
+| ADR-016 | Transactional Outbox y eventos autocontenidos | D2, D3 |
+| ADR-017 | Resiliencia de mensajería y ante proveedores externos | D4, D5 |
+| ADR-018 | Replicación, failover y degradación controlada | D6, D7 |
+| ADR-019 | Elasticidad: autoescalado, particionado, control de carga y caché | D8, D9, D10, D11 |
+| ADR-020 | Topología multirregión activo-activo con región home | D12 |
+| ADR-021 | Observabilidad orientada a SLOs | D13 |
+
+
+
+## Step 7: Análisis y Design Kanban
+
+### 1. Revisión del Objetivo de la Iteración
+
+* **¿Se cumplió el Iteration Goal?**
+  **SÍ, a nivel de diseño.** Se eliminaron los puntos únicos de falla que quedaban (bases y Kafka), se definió el escalado elástico y se reemplazó el sondeo de correos por notificaciones push. Además, quedó definida la vista de despliegue, que no existía hasta ahora.
+
+* **¿Se pueden verificar las medidas de respuesta?**
+  Hicimos una estimación por tramos. Los valores son aproximados y deberán validarse con el prototipo y el monitoreo (D13).
+
+**QA-1: presupuesto de 5 minutos (camino de la secuencia 2)**
+
+| Tramo | Tiempo estimado (normal) | Tiempo estimado (pico) |
+|---|---|---|
+| Aviso del proveedor (push / webhook) | segundos | < 1 min |
+| Webhook Receiver → ingesta → `ReservationDetected` | < 10 s | < 1 min (lag hasta que escala) |
+| Consolidación en Trip Command + Outbox Relay | < 2 s | < 30 s |
+| Proyección en Trip Query + invalidación de caché | < 2 s | < 30 s |
+| **Total** | **< 1 min** | **< 3 min**, deja margen para reintentos |
+
+**QA-4: presupuesto de 5 min/mes**
+
+| Falla | Recuperación | Impacto en el usuario |
+|---|---|---|
+| Caída de una instancia de servicio | El orquestador la reemplaza; el balanceador deja de enviarle tráfico en segundos | Ninguno (hay otras réplicas activas) |
+| Caída de la zona del PostgreSQL primario | Failover automático en ~30 s | Ninguno en la lectura (D7); las escrituras se demoran y se procesan desde Kafka |
+| Caída de un broker de Kafka | Elección de nuevo líder en segundos | Ninguno |
+| Caída de una región completa | Failover del balanceador global en ~1-2 min | Algunos usuarios sin servicio ese tiempo. Es el único caso que consume presupuesto y es poco frecuente. |
+
+---
+
+### 2. Estado del Design Kanban
+
+| Not Yet Addressed (Aún no abordados) | Partially Addressed (Parcialmente abordados) | Completely Addressed (Completamente abordados) |
+|---|---|---|
+| **UC2** (Filtrar remitentes)<br>**UC5** (Archivar viajes)<br>**UC6** (Agencia preferida)<br>**UC7** (Compartir itinerario)<br>**UC8** (Consultas de analítica)<br>**QA-7** (Seguridad itinerarios)<br>**QA-9** (Nuevos transportes)<br>**QA-11** (Usabilidad GPS)<br>**CRN-13** (Renovación de suscripciones push)<br>**CRN-14** (Costo de infraestructura)<br>*Módulo avanzado (2da entrega)* | **UC1** (Ingesta correos - falta parseo interno)<br>**UC3** (Gestión manual - endpoint de alta definido)<br>**UC4** (Visualizar viajes - falta endpoint del panel por viajero)<br>**UC9** (Ingesta APIs - faltan adaptadores por proveedor)<br>**QA-6** (Seguridad correos - secret store)<br>**QA-8** (Interoperabilidad APIs - wrapper macro)<br>**QA-10** (Multirregión - falta idioma y formatos)<br>**CRN-2** (Aislar analítica - falta anonimización)<br>**CRN-4** (Custodia de datos - cifrado)<br>**CRN-5** (Contratos - falta especificación formal)<br>**CON-3** (Interoperabilidad correo y redes) | **CRN-1** (Estructura general)<br>**CRN-6** (Deduplicación)<br>**CON-1** (Acceso web y móvil)<br>**CON-2** (Uso de APIs estándar)<br>**CON-5** (Autorización explícita OAuth)<br>**QA-1** (Frescura < 5 min - push + outbox)<br>**QA-2** (Latencia web - caché + réplicas)<br>**QA-3** (Latencia móvil - CDN + caché)<br>**QA-4** (Disponibilidad - redundancia multi-zona y multirregión)<br>**QA-5** (Escalabilidad - autoescalado + particionado)<br>**CON-4** (Operación global - topología multirregión)<br>**CRN-3** (Resiliencia terceros - circuit breaker + bulkhead)<br>**CRN-7** (Observabilidad - métricas de SLO y frescura)<br>**CRN-10** (Caché)<br>**CRN-11** (Reintentos y DLQ)<br>**CRN-12** (Publicación confiable de eventos) |
+
+> **Nota:** QA-1, QA-4 y QA-5 se consideran completos a nivel de diseño. Su verificación empírica se realizará con el prototipo.
+
+---
+
+### 3. Nuevas Preocupaciones Detectadas (New Concerns)
+
+* **CRN-13 (Renovación de suscripciones push):** Las suscripciones a notificaciones de los proveedores de correo vencen (en Gmail, cada 7 días) y hay que renovarlas para 15 M de cuentas sin perder avisos. También hay que darlas de baja cuando el usuario revoca el permiso (CON-5).
+* **CRN-14 (Costo de infraestructura):** Tres zonas por región, dos regiones y réplicas de todo aumentan el costo. Habrá que definir políticas de escalado hacia abajo fuera de los picos.
+
+---
+
+### 4. Próxima Iteración (Hacia la Iteración 4)
+
+* **Objetivo de la Iteración 4:** Satisfacer los escenarios de seguridad (QA-6, QA-7), interoperabilidad (QA-8) y evolucionabilidad (QA-9), refinando el interior de los servicios de ingesta, especificando los contratos formales (CRN-5) y completando la funcionalidad secundaria.
