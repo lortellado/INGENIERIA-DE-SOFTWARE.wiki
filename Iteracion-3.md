@@ -240,8 +240,22 @@ flowchart TD
 > **Leyenda:** Los elementos resaltados son los que se refinan en esta iteración. Identity Provider, Secret Store, Analytics Ingestion y el Almacén Analítico se mantienen sin cambios (su refinamiento corresponde a la Iteración 4). La **infraestructura de despliegue**, que no aparece en esta vista porque es estructura de asignación, se refina por completo y se documentará en la vista de despliegue del Step 6.
 
 ## Paso 4 — Conceptos de diseño elegidos (patrones / tácticas)
-| Concepto | Driver que atiende | ADR |
-|---|---|---|
+
+### 1. Enfoque de la Iteración
+
+En esta iteración no se introducen nuevos estilos arquitectónicos: la estructura heterogénea de la Iteración 1 (multi-tier + microservicios + publish-subscribe) se mantiene. Los conceptos de diseño son **tácticas** del catálogo de Bass, Clements & Kazman y **patrones** que las implementan, aplicados sobre los elementos identificados en el Step 3.
+
+---
+
+### 2. Tabla de Decisiones de Diseño y Tácticas Aplicadas
+
+| # | Decisión de Diseño | Patrón / Táctica | Rationale Arquitectónico | Drivers | ADR |
+|---|---|---|---|---|---|
+| D1 | **Ingesta de correos por notificaciones push** | Patrón: *Event notification* (webhooks / push de Gmail y Microsoft Graph) + Táctica Performance: *Manage sampling rate* | El proveedor de correo avisa cuando llega un mensaje nuevo, en lugar de consultar 15 M de casillas cada 5 min (50.000 consultas/s). Un **sondeo de reconciliación de baja frecuencia** (ej. cada 6 h) cubre notificaciones perdidas y proveedores sin push (IMAP). Se aplica el mismo criterio a los proveedores de viajes que ofrecen webhooks. | QA-1, QA-5, CON-3, CON-5 | ADR-015 |
+| D2 | **Transactional Outbox** en Trip Command | Patrón: *Transactional Outbox* + Táctica Disponibilidad: *Transactions* | El viaje y su evento `TripUpdated` se guardan en la **misma transacción** de PostgreSQL (tabla `outbox`). Un proceso independiente (*Outbox Relay*) los publica en Kafka. Si el servicio cae, el evento queda persistido y se publica al recuperarse: ningún cambio se pierde. | QA-1, QA-4, CRN-12 | ADR-016 |
+| D3 | **Eventos autocontenidos** | Patrón: *Event-Carried State Transfer* + Táctica Performance: *Maintain multiple copies of data* | `TripUpdated` transporta el estado completo del viaje. Trip Query actualiza su proyección sin consultar a Trip Command, eliminando el acoplamiento síncrono detectado en la Iteración 2. | QA-1, QA-4, CRN-12 | ADR-016 |
+| D4 | **Consumidores idempotentes + reintentos + Dead Letter Queue** | Tácticas Disponibilidad: *Retry*, *Exception handling* | Kafka garantiza entrega *at-least-once*, por lo que un mensaje puede llegar dos veces. Cada consumidor registra los IDs de eventos procesados y descarta duplicados. Ante fallas transitorias se reintenta con *backoff* exponencial; si persisten, el mensaje pasa a una DLQ para revisión, sin bloquear la partición. | CRN-11, QA-4, CRN-6 | ADR-017 |
+| D5 | **Circuit Breaker + Timeout + Bulkhead por proveedor** | Tácticas
 
 ## Paso 5 — Instanciación de elementos y responsabilidades
 
