@@ -8,7 +8,7 @@ En esta segunda iteración se parte del estado del *Design Kanban* obtenido al f
 | **Primary Functionality** | **UC1:** Sondear y escanear correos para agregar reservas automáticamente.<br>**UC4:** Visualizar reservas agrupadas por viaje.<br>**UC9:** Obtener detalles, cambios y cancelaciones desde terceros vía API estándar. |
 | **QA Scenarios a considerar** | **QA-1:** Frescura de datos reflejada en < 5 min.<br>**QA-2 / QA-3:** Latencia web < 800 ms y móvil < 1,4 s.<br>**QA-8:** Interoperabilidad estricta con mensajes de terceros. |
 | **Constraints aplicadas** | **CON-1:** Acceso multiplataforma (web y móvil).<br>**CON-2:** Uso de APIs estándar para integración con terceros. |
-| **Concerns a resolver** | **CRN-5:** Documentación de APIs con Swagger/OpenAPI y eventos Kafka en JSON.<br>**CRN-6:** Lógica para unificar reservas repetidas (evitar duplicados entre correo y APIs). |
+| **Concerns a resolver** | **CRN-5:** Definición de contratos formales (OpenAPI para REST y AsyncAPI para eventos) antes de codificar. En esta iteración se identifican las interfaces; la especificación formal se completa en la Iteración 4.<br>**CRN-6:** Lógica para unificar reservas repetidas (evitar duplicados entre correo y APIs). |
 
 ## Step 2: Iteration goal
 
@@ -20,14 +20,13 @@ En esta segunda iteración se parte del estado del *Design Kanban* obtenido al f
   **Modelo de Dominio** estructurado y contratos claros, la implementación del prototipo carecería de cohesión y trazabilidad con 
   los requerimientos.  
 
- ## Step 3: Elementos a refinar
+## Step 3: Elementos a refinar
 
 Se refinan los componentes de back-end identificados en la Iteración 1 que soportan el camino vertical del MVP:
 
 1. **Trip Command Service:** Servicio de escritura que encapsula el modelo de dominio, valida reglas de negocio y unifica reservas repetidas.
 2. **Trip Query Service:** Servicio de lectura que gestiona el modelo desnormalizado para consultas rápidas desde web y móvil.
-3. **Email Ingestion Service:** Servicio que procesa correos y emite eventos de reservas detectadas.
-4. **Provider Integration Service:** Adaptador de integración con APIs externas de aerolíneas y hoteles.
+3. **Email Ingestion Service** y **Provider Integration Service:** en esta iteración solo se define el evento que publican (`ReservationDetected`), que es la entrada del camino de consolidación. Su estructura interna (parseo de correos y adaptadores por proveedor) se refina en la Iteración 4.
 
 * **Tipo de refinamiento:** Descomposición interna en capas de software (*Layers*) y diseño del modelo conceptual de dominio.
 
@@ -38,7 +37,9 @@ Para estructurar internamente los servicios de back-end y definir las unidades d
 | Concepto de Diseño | Tipo | Drivers que atiende | Rationale Arquitectónico |
 |---|---|---|---|
 | **Modelo de Dominio (*Domain Model*)** | Modelado Conceptual | UC1, UC4, UC9, CRN-6 | Modela las entidades del negocio (`Viaje`, `Reserva`). Se implementa con **entidades ricas** en el Command Service para encapsular la lógica que unifica reservas repetidas por PNR. |
-| **Arquitectura de Referencia: *Service Application*** | Reference Architecture | Mantenibilidad, CRN-1 | Descompone cada microservicio de back-end en tres capas lógicas de alta cohesión: **API Layer** (Controllers), **Business Layer** (Services y Entidades) y **Data Layer** (Repositories). |
+| **Persistencia Políglota** | Táctica Performance: *Maintain multiple copies of data* | QA-2, QA-3, CRN-6 | PostgreSQL (ACID) en Command para consolidar sin duplicados, y base documental en Query para leer sin *JOINs*. Ver ADR-013. |
+| **Clientes SPA y Móvil** | Reference Architecture: *Rich Client Application* | CON-1, QA-2, QA-3 | Los clientes cargan la interfaz una vez y solo piden JSON al API Gateway. Ver ADR-010. |
+| **Documentación de Interfaces** | Contratos de interfaz | CRN-5 | Identificación de los endpoints REST y eventos. Ver ADR-014 (reemplazado por ADR-026 en la Iteración 4). |
 
 ## Step 5: Instanciación
 
@@ -60,7 +61,7 @@ En este paso bajamos los conceptos teóricos a decisiones técnicas concretas pa
 
 3. **Eventos y Topics en Apache Kafka:**
    * **Topic `ReservationDetected`:** Publicado por el conector de correos y los adaptadores de APIs externas ante nuevas reservas.
-   * **Topic `TripUpdated`:** Publicado por el Command Service en un topic particionado por la clave `traveler_id`, asegurando el orden cronológico estricto de eventos por viajero y permitiendo *log compaction*.
+   * **Topic `TripUpdated`:** Publicado por el Command Service en un topic particionado por la clave `traveler_id`, asegurando el orden cronológico estricto de eventos por viajero.
 
 4. **Documentación de APIs y Eventos:**
    * **APIs REST:** Expuestas en formato JSON y documentadas interactivamente con **Swagger / OpenAPI** para facilitar la exploración y pruebas del prototipo (`/swagger-ui`).
@@ -234,7 +235,7 @@ sequenceDiagram
 
 ###  Decisiones registradas (ADRs)
 
-- ADR-005: clientes web y móvil (SPA y app móvil desacoplada)
+- ADR-010: clientes web y móvil (SPA y app móvil desacoplada)
 - ADR-011: modelo de dominio rico con agregador raíz Viaje en Command Service
 - ADR-012: arquitectura de referencia Service Application en capas
 - ADR-013: persistencia políglota (PostgreSQL en Command y base documental en Query)
