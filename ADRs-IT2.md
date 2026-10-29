@@ -1,4 +1,6 @@
-# ADR-005: Clientes Web (SPA) y Móvil Desacoplados vía API Gateway
+<a id="adr-010"></a>
+
+# ADR-010: Clientes Web (SPA) y Móvil Desacoplados vía API Gateway
 
 * **Estado:** aceptado
 * **Fecha:** 2026-10-28
@@ -33,6 +35,14 @@ Opción elegida: **"Opción 2: Single Page Application (SPA) para web + Aplicaci
 * **Opción 1 (SSR):** Bueno porque unifica el código en el servidor. Malo porque cada interacción recarga HTML, aumentando la latencia y la carga bajo picos de concurrencia.
 * **Opción 2 (SPA + Móvil):** Bueno porque solo transfiere JSON optimizado y aprovecha el modelo de lectura (Query Service). Malo porque exige gobernanza de contratos de API.
 * **Opción 3 (BFF dedicado):** Bueno para personalizar payloads al extremo. Malo porque agrega capas de red y componentes innecesarios para el MVP.
+
+## Enlaces
+* Relacionado con ADR-004 (API Gateway)
+* Relacionado con ADR-019 (Caché y CDN, Iteración 3)
+
+---
+
+<a id="adr-011"></a>
 
 # ADR-011: Modelo de Dominio Rico con Agregador Raíz "Viaje" en el Command Service
 
@@ -71,41 +81,15 @@ Opción elegida: **"Opción 2: Modelo de Dominio Rico con Viaje como Aggregate R
 * **Opción 2 (Dominio Rico):** Bueno porque protege los invariantes del viaje de forma atómica en memoria antes de persistir. Malo porque requiere mayor disciplina de diseño.
 * **Opción 3 (Solo Base de Datos):** Bueno porque la base rechaza duplicados por clave. Malo porque no permite fusionar ni enriquecer datos de reservas preexistentes (solo falla por error).
 
-# ADR-012: Adopción de la Arquitectura de Referencia "Service Application" en Capas
+## Enlaces
+* Relacionado con ADR-001 (Microservicios)
+* Relacionado con ADR-012 (Arquitectura Service Application)
+* Relacionado con ADR-013 (Persistencia Políglota)
+* Ampliado por ADR-023 (Modelo de reserva extensible, Iteración 4)
 
-* **Estado:** aceptado
-* **Fecha:** 2026-10-28
-* **Decisores:** Equipo de Arquitectura Trotamundos
-* **Iteración ADD:** Iteración 2
+---
 
-## Contexto y problema
-Los microservicios de back-end carecen de interfaz de usuario propia: se comunican exclusivamente mediante APIs REST sincrónicas y eventos asíncronos en Kafka. Se requiere una estructura interna estandarizada para organizar el código de cada servicio, separando las responsabilidades de red, lógica de negocio y persistencia.
-
-## Drivers de la decisión
-* **Evolucionabilidad y Mantenibilidad:** Capacidad de cambiar componentes de infraestructura sin tocar la lógica del dominio.
-* **CRN-1:** Establecer estructuras internas ordenadas y reproducibles.
-* **Trazabilidad metodológica:** Alineación con las arquitecturas de referencia de la cátedra (filmina 33).
-
-## Opciones consideradas
-* **Opción 1:** Arquitectura Plana (controladores que hacen llamadas directas a la base de datos).
-* **Opción 2:** Service Application Reference Architecture (Capas: API Layer -> Business Layer -> Data Layer).
-* **Opción 3:** Arquitectura Hexagonal completa (puertos y adaptadores formales en cada interfaz).
-
-## Decisión
-Opción elegida: **"Opción 2: Service Application Reference Architecture"**, porque proporciona la separación de responsabilidades estándar para servicios sin UI. La capa API gestiona HTTP/Kafka; la capa de negocio coordina el modelo de dominio; y la capa de datos encapsula el acceso a base de datos mediante repositorios.
-
-### Consecuencias
-* Positivas:
-  * Estructura homogénea y predecible en todos los microservicios.
-  * Controladores delgados (*thin controllers*), sin SQL ni lógica compleja.
-  * El modelo de dominio es independiente del protocolo de transporte.
-* Negativas:
-  * Requiere mapeo explícito de objetos entre capas (DTOs a Entidades).
-
-## Pros y contras de las opciones
-* **Opción 1 (Plana):** Bueno porque reduce archivos iniciales. Malo porque acopla el código al framework y anula los tests unitarios reales.
-* **Opción 2 (Service Application):** Bueno porque es el estándar industrial para APIs empresariales y aísla Kafka de la lógica de negocio. Malo porque suma clases intermedias.
-* **Opción 3 (Hexagonal pura):** Bueno para independencia extrema. Malo porque introduce una sobrecarga de abstracción desproporcionada para el alcance del MVP.
+<a id="adr-012"></a>
 
 # ADR-012: Adopción de la Arquitectura de Referencia "Service Application" en Capas
 
@@ -142,6 +126,14 @@ Opción elegida: **"Opción 2: Service Application Reference Architecture"**, po
 * **Opción 1 (Plana):** Bueno porque reduce archivos iniciales. Malo porque acopla el código al framework y anula los tests unitarios reales.
 * **Opción 2 (Service Application):** Bueno porque es el estándar industrial para APIs empresariales y aísla Kafka de la lógica de negocio. Malo porque suma clases intermedias.
 * **Opción 3 (Hexagonal pura):** Bueno para independencia extrema. Malo porque introduce una sobrecarga de abstracción desproporcionada para el alcance del MVP.
+
+## Enlaces
+* Relacionado con ADR-011 (Modelo de Dominio)
+* Relacionado con ADR-013 (Persistencia Políglota)
+
+---
+
+<a id="adr-013"></a>
 
 # ADR-013: Persistencia Políglota — Base Relacional (PostgreSQL) para Command y Base Documental (MongoDB/Redis) para Query
 
@@ -181,12 +173,24 @@ Opción elegida: **"Opción 2: Persistencia Políglota — PostgreSQL para Comma
 * **Opción 2 (Políglota):** Bueno porque optimiza cada base para su función (ACID para escribir, sin *JOINs* para leer). Malo porque agrega sincronización asíncrona por broker.
 * **Opción 3 (NoSQL única):** Bueno por stack unificado. Malo porque la falta de transacciones ACID relacionales complica evitar duplicados ante reservas concurrentes.
 
+## Enlaces
+* Relacionado con ADR-002 (CQRS)
+* Relacionado con ADR-003 (Bus de eventos Kafka)
+* Relacionado con ADR-011 (Modelo de Dominio)
+* Ampliado por ADR-018 (Replicación y failover, Iteración 3)
+
+---
+
+<a id="adr-014"></a>
+
 # ADR-014: Documentación de APIs REST con Swagger/OpenAPI y Eventos JSON en Kafka
 
-* **Estado:** aceptado
+* **Estado:** reemplazado por [ADR-026](ADRs-IT4#adr-026)
 * **Fecha:** 2026-10-28
 * **Decisores:** Equipo de Arquitectura Trotamundos
 * **Iteración ADD:** Iteración 2
+
+> **Nota:** Esta decisión planteaba documentar las APIs a partir del código (*code-first*). En la Iteración 4 se reemplazó por un enfoque *spec-first*, en el que los contratos OpenAPI y AsyncAPI se escriben antes del código, como pide el enfoque *spec-driven* del enunciado. Se conserva como registro de la evolución del diseño.
 
 ## Contexto y problema
 Los microservicios de Trotamundos exponen endpoints REST y publican/consumen eventos en Kafka. Se requiere una forma estándar, accesible y visual de documentar los contratos de las APIs REST para permitir pruebas interactivas durante el desarrollo del prototipo ejecutable (MVP), alineándose con las directivas de la cátedra (filmina 35).
@@ -217,3 +221,6 @@ Opción elegida: **"Opción 2: REST + JSON documentado con Swagger / OpenAPI y e
 * **Opción 1 (Sin documentación):** Bueno porque no suma librerías. Malo porque dificulta evaluar el prototipo y contradice las recomendaciones de la cátedra.
 * **Opción 2 (Swagger/OpenAPI):** Bueno porque está validado en la filmina 35 y expone la UI web para pruebas inmediatas. Malo porque exige mantener las anotaciones al día.
 * **Opción 3 (Manual en Wiki):** Bueno porque es texto libre. Malo porque se desactualiza rápido y no permite probar endpoints en vivo.
+
+## Enlaces
+* Reemplazado por ADR-026 (Contratos *spec-first*, Iteración 4)
