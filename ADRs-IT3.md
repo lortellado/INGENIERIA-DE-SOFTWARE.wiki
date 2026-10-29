@@ -281,4 +281,22 @@ Sin medición no hay forma de demostrar que se cumplen los 5 minutos de frescura
 ## Opciones consideradas
 * **Opción 1:** Solo logs.
 * **Opción 2:** Métricas de infraestructura (CPU, memoria).
-* **Opción 3:** Métricas de SLOs, trazas
+* **Opción 3:** Métricas de SLOs, trazas distribuidas y alertas, con el timestamp de origen en cada evento para medir la frescura de punta a punta.
+
+## Decisión
+Opción elegida: **"Opción 3"**, porque mide lo que exigen los escenarios. Cada evento lleva `sourceTimestamp` (momento del cambio en la fuente), lo que permite calcular directamente cuánto tardó en verse en el panel.
+
+### Consecuencias
+* Positivas:
+  * QA-1 y QA-4 se pueden verificar con datos reales.
+  * Las alertas avisan antes de que se agote el presupuesto mensual.
+* Negativas:
+  * Se agrega un stack de observabilidad que operar.
+
+## Pros y contras de las opciones
+* **Opción 1 (Logs):** Bueno porque ya existen. Malo porque no permiten medir tiempos de punta a punta.
+* **Opción 2 (Infraestructura):** Bueno porque es estándar. Malo porque no refleja lo que ve el usuario.
+* **Opción 3 (SLOs):** Bueno porque mide los escenarios directamente. Malo porque requiere instrumentar todos los servicios.
+
+## Enlaces
+* Amplía ADR-009 (Monitoreo de salud, Iteración 1)
