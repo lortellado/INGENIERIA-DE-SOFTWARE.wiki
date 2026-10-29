@@ -40,9 +40,9 @@ Las restricciones que más condicionan esta iteración son **CON-4** (operación
 **Goal:** Satisfacer los escenarios de frescura (QA-1), disponibilidad (QA-4) y escalabilidad (QA-5), definiendo las tácticas de tolerancia a fallas y elasticidad y la topología de despliegue que las soporta.
 
 **Por qué este objetivo:**
-* Son los únicos escenarios (H, H) que siguen parciales, y el criterio de ADD es atacar primero lo de mayor prioridad y riesgo.
-* Los tres están relacionados: los picos de carga ocurren durante disrupciones masivas, que es justo cuando el sistema no puede caerse y las actualizaciones tienen que llegar a tiempo.
-* Implican decidir el despliegue físico, que es costoso de cambiar después. Conviene resolverlo antes que las tácticas internas de cada servicio (Iteración 4).
+* Quedan cuatro escenarios (H, H) parcialmente abordados: QA-1, QA-4, QA-5 y QA-6. El criterio de ADD es atacar primero lo de mayor prioridad y riesgo, pero entre estos cuatro elegimos los que obligan a decidir el despliegue físico, que es lo más costoso de cambiar después.
+* QA-1, QA-4 y QA-5 están relacionados: los picos de carga ocurren durante disrupciones masivas, que es justo cuando el sistema no puede caerse y las actualizaciones tienen que llegar a tiempo. Diseñarlos por separado llevaría a decisiones contradictorias.
+* **QA-6 queda para la Iteración 4** porque sus tácticas (permisos mínimos, cifrado de tokens, auditoría y filtrado de correos) se aplican **dentro** de servicios que ya existen y no condicionan la topología. Además, su riesgo principal ya quedó mitigado en la Iteración 1 con la bóveda de secretos aislada, de acceso exclusivo de Email Ingestion. Posponerlo no obliga a rehacer nada de lo que se decide en esta iteración.
 
 ---
 
