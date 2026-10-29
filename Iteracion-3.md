@@ -1,5 +1,106 @@
 # Iteración 3
 
+## Step 1: Review inputs
+
+### 1. Contexto de la Iteración
+
+* **Punto de partida:** El estado del *Design Kanban* resultante de la Iteración 2. La estructura general del sistema (Iteración 1) y las estructuras internas que soportan la funcionalidad primaria (Iteración 2) ya se encuentran definidas.
+* **Fundamento metodológico:** Siguiendo el roadmap de Cervantes & Kazman para sistemas *greenfield* en dominio maduro, una vez establecida la estructura general y soportada la funcionalidad primaria, las iteraciones siguientes se dedican a **satisfacer los escenarios de atributos de calidad** que quedaron parcialmente abordados, comenzando por los de mayor prioridad (H, H) del Utility Tree.
+* **Design Purpose (sin cambios):** Diseñar la arquitectura del sistema *greenfield* "Trotamundos" y sentar las bases para un prototipo ejecutable bajo el enfoque *Spec-driven*. En esta iteración el foco es que la arquitectura no solo **permita**, sino que **garantice** las medidas de respuesta numéricas de los escenarios de runtime.
+
+---
+
+### 2. Tabla Resumen de Entradas al Backlog
+
+| Categoría | Contenido / Alcance |
+|---|---|
+| **Design Purpose** | Garantizar las medidas de respuesta de los atributos de calidad de runtime y definir la topología de despliegue que los soporta. |
+| **Primary Functionality** | No se incorporan casos de uso nuevos. **UC1**, **UC4** y **UC9** se toman como **caminos críticos** sobre los que se verifican los escenarios: la ingesta (UC1, UC9) para QA-1 y la lectura del panel (UC4) para QA-2, QA-3 y QA-4. |
+| **QA Scenarios (Primary Drivers)** | **QA-1** Frescura < 5 min (H, H)<br>**QA-4** Disponibilidad ≤ 5 min/mes (H, H)<br>**QA-5** Escalabilidad ante picos (H, H) |
+| **QA Scenarios (Secondary Drivers)** | **QA-2** Latencia web ≤ 800 ms (H, M)<br>**QA-3** Latencia móvil < 1,4 s (H, M)<br>**QA-10** Operación multirregión (M, H) — *alcance parcial* |
+| **Constraints** | **CON-4** (Operación global multirregión), **CON-5** (Autorización explícita OAuth), **CON-2** y **CON-3** (APIs estándar e interoperabilidad con proveedores de correo), **CON-1** (Acceso web y móvil) |
+| **Concerns** | **CRN-3** (Resiliencia ante terceros), **CRN-7** (Observabilidad), **CRN-10** (Caché), **CRN-11** (Reintentos y DLQ), **CRN-12** (Publicación confiable y autocontenida de eventos — *nuevo*) |
+
+---
+
+### 3. Detalle y Justificación de las Entradas
+
+#### Atributos de Calidad Primarios
+
+| Driver | Estado tras la Iteración 2 | Qué falta para satisfacerlo | Por qué entra en esta iteración |
+|---|---|---|---|
+| **QA-1** Frescura < 5 min | Parcial: comunicación asíncrona por bus de eventos | La ingesta de correos se definió por **sondeo periódico**, inviable a esta escala (ver sección 4). No existe forma de medir el tiempo de punta a punta. | Es (H, H) y el núcleo de la propuesta de valor ("único punto de verdad"): un itinerario desactualizado vuelve inútil al producto. |
+| **QA-4** Disponibilidad ≤ 5 min/mes | Parcial: aislamiento de fallas entre servicios y redundancia activa en Trip Query | La **Command DB**, la **Read DB** y **Kafka** siguen siendo puntos únicos de falla. No hay failover automático ni despliegue físico definido. | Es (H, H) y el escenario de mayor riesgo técnico: el presupuesto de inactividad no admite recuperaciones manuales (ver sección 4). |
+| **QA-5** Escalabilidad ante picos | Parcial: particionado por `traveler_id` y buffer en Kafka | No hay autoescalado, dimensionamiento ni protección ante sobrecarga. | Es (H, H) y los picos coinciden con las disrupciones climáticas, que es cuando más se necesita el sistema. |
+
+#### Atributos de Calidad Secundarios
+
+| Driver | Estado tras la Iteración 2 | Por qué se incluye |
+|---|---|---|
+| **QA-2 / QA-3** Latencia | Parcial: modelo de lectura documental sin *JOINs* | El escenario QA-5 exige mantener ≤ 800 ms **durante el pico**. Las tácticas de escalabilidad (réplicas, caché, CDN) impactan directamente la latencia, por lo que se diseñan en conjunto. |
+| **QA-10** Multirregión | No abordado | Se incluye con **alcance parcial**: la topología de despliegue que se define para la disponibilidad (zonas y regiones) es la misma que soporta la operación multirregión. Diseñarla por separado implicaría retrabajo. La internacionalización de idioma y formatos queda fuera de esta iteración. |
+
+#### Restricciones
+
+* **CON-4 (Operación global multirregión):** Hasta ahora no había condicionado ninguna decisión. En esta iteración pasa a restringir directamente la topología de despliegue.
+* **CON-5 (Autorización explícita OAuth):** Cualquier cambio en la estrategia de ingesta de correos debe operar solo sobre casillas con consentimiento vigente y permitir su revocación.
+* **CON-2 / CON-3 (APIs estándar e interoperabilidad):** La estrategia de ingesta depende de los mecanismos que **ofrecen** los proveedores de correo y de viajes (notificaciones, webhooks, APIs). El sistema no puede imponerles un protocolo propio.
+* **CON-1 (Acceso web y móvil):** Las decisiones de distribución de contenido deben servir a ambos clientes.
+
+#### Preocupaciones Arquitectónicas (Concerns)
+
+* **CRN-3 (Resiliencia ante terceros) — Parcial:** El bus de eventos absorbe la lentitud de los proveedores, pero no se definieron tiempos de espera, reintentos ni corte de llamadas ante un proveedor caído.
+* **CRN-7 (Observabilidad) — Parcial:** Identificado en la Iteración 1. Sin monitoreo no es posible verificar empíricamente QA-1 ni QA-4.
+* **CRN-10 (Caché) — No abordado:** Generado en la Iteración 2 para sostener los 800 ms bajo picos.
+* **CRN-11 (Reintentos y DLQ) — No abordado:** Generado en la Iteración 2 ante caídas transitorias de la base de escritura.
+* **CRN-12 (Publicación confiable y autocontenida de eventos) — Nuevo:** Detectado al analizar el diseño de la Iteración 2:
+  1. El Trip Command Service persiste en PostgreSQL y **luego** publica en Kafka, en dos operaciones separadas (*dual write*). Si el servicio falla entre ambas, el evento se pierde y el panel queda desactualizado de forma indefinida, afectando QA-1 y QA-4.
+  2. El evento `TripUpdated` solo transporta identificadores (`viajeId`, `travelerId`). Esto obliga al Trip Query Service a consultar sincrónicamente al Command Service para armar el itinerario, reintroduciendo el acoplamiento que el ADR-001 buscaba eliminar.
+
+---
+
+### 4. Análisis Cuantitativo de los Drivers (Supuestos de Diseño)
+
+Para que las decisiones de esta iteración se justifiquen con datos y no solo con criterio, se traducen los escenarios a magnitudes concretas:
+
+| Magnitud | Cálculo | Implicancia para el diseño |
+|---|---|---|
+| **Presupuesto de inactividad (QA-4)** | 30 días × 24 h × 60 min = 43.200 min/mes<br>5 / 43.200 ≈ 0,0116 % → **99,988 %** | Una sola recuperación manual de ~15 min consume el presupuesto de tres meses. La detección y la recuperación de fallas deben ser **automáticas y en segundos**. |
+| **Ingesta por sondeo (QA-1, QA-5)** | 15.000.000 casillas / 300 s = **50.000 consultas/s**<br>(solo las 2 M activas: ≈ 6.700 consultas/s) | Inviable por los límites de uso que imponen los proveedores de correo y por costo. Además, la gran mayoría de las consultas devolvería "sin correos nuevos". Es necesario **cambiar la estrategia de ingesta**. |
+| **Presupuesto de frescura (QA-1)** | 5 min de punta a punta | El tiempo debe repartirse entre detección, ingesta, consolidación y proyección, y los reintentos ante fallas transitorias también deben entrar en esa cota. |
+| **Pico de carga (QA-5)** | 5× la carga normal (supuesto: el enunciado no fija el valor) | Una capacidad fija dimensionada para el pico es costosa e insuficiente si el pico es mayor. Se requiere **capacidad elástica**. |
+
+---
+
+### 5. Drivers Diferidos (Alcance Fuera de esta Iteración)
+
+* **Diferidos a la Iteración 4** (no condicionan la topología de runtime; se resuelven con tácticas internas a servicios ya ubicados):
+  * Seguridad de correos e itinerarios compartidos (**QA-6**, **QA-7**, **CRN-4**).
+  * Interoperabilidad detallada y extensibilidad (**QA-8**, **QA-9**), incluyendo el parseo interno de correos (**UC1**) y los adaptadores por proveedor (**UC9**).
+  * Especificación formal de contratos OpenAPI / AsyncAPI (**CRN-5**).
+  * Funcionalidad secundaria: **UC2**, **UC3**, **UC5**, **UC6**, **UC7**, **UC8**, y la anonimización analítica (**CRN-2**).
+  * Usabilidad GPS (**QA-11**) e internacionalización de idioma y formatos (resto de **QA-10**).
+* **Diferido a la Iteración 5 (Segunda Entrega):**
+  * Requerimiento funcional avanzado (Sistema de Recomendación o Asistente Virtual).
+
+---
+
+### 6. Estado del Design Backlog al Iniciar la Iteración
+
+| Elemento | Columna actual | Origen |
+|---|---|---|
+| **QA-1** Frescura < 5 min | Partially Addressed | Utility Tree (H, H) |
+| **QA-4** Disponibilidad ≤ 5 min/mes | Partially Addressed | Utility Tree (H, H) |
+| **QA-5** Escalabilidad ante picos | Partially Addressed | Utility Tree (H, H) |
+| **QA-2 / QA-3** Latencia web y móvil | Partially Addressed | Utility Tree (H, M) |
+| **QA-10** Multirregión | Not Yet Addressed | Utility Tree (M, H) |
+| **CON-4** Operación global multirregión | Not Yet Addressed | Restricciones |
+| **CRN-3** Resiliencia ante terceros | Partially Addressed | Análisis inicial |
+| **CRN-7** Observabilidad | Partially Addressed | Iteración 1 |
+| **CRN-10** Caché | Not Yet Addressed | Iteración 2 |
+| **CRN-11** Reintentos y DLQ | Not Yet Addressed | Iteración 2 |
+| **CRN-12** Publicación confiable de eventos | Not Yet Addressed | Análisis de la Iteración 2 (nuevo) |
+
 ## Paso 2 — Objetivo de la iteración
 
 ## Paso 3 — Elementos a refinar
