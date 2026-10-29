@@ -8,8 +8,8 @@ Diseño de la arquitectura del sistema **Trotamundos** aplicando **ADD (Attribut
 |---|---|
 | Liz Ortellado | lortellado |
 | Valentin Berthelot |  |
-| Malena Camio |  |
-| Fiorella Ferreri |  |
+| Malena Camio | Malena-ing |
+| Fiorella Ferreri | fioreferreri-lab |
 
 ## Índice
 
