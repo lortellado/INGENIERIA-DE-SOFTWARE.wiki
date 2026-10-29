@@ -30,8 +30,7 @@ Las restricciones que más condicionan esta iteración son **CON-4** (operación
 
 ### Drivers diferidos
 
-* **Iteración 4:** seguridad (QA-6, QA-7), interoperabilidad y extensibilidad (QA-8, QA-9), contratos formales (CRN-5), parseo de correos y adaptadores por proveedor (UC1, UC9) y funcionalidad secundaria (UC2, UC3, UC5–UC8, QA-11).
-* **Iteración 5:** módulo avanzado (segunda entrega).
+* **Iteración 4:** seguridad (QA-6, QA-7), interoperabilidad y extensibilidad (QA-8, QA-9), contratos formales (CRN-5), parseo de correos y adaptadores por proveedor (UC1, UC9) y funcionalidad secundaria (UC2, UC3, UC5–UC8, QA-11). QA-6 es (H, H), pero se deja para la Iteración 4 por lo explicado en el Step 2.
 
 ---
 
