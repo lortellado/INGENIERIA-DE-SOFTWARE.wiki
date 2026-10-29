@@ -239,7 +239,7 @@ flowchart TD
 
 > **Leyenda:** Los elementos resaltados son los que se refinan en esta iteración. Identity Provider, Secret Store, Analytics Ingestion y el Almacén Analítico se mantienen sin cambios (su refinamiento corresponde a la Iteración 4). La **infraestructura de despliegue**, que no aparece en esta vista porque es estructura de asignación, se refina por completo y se documentará en la vista de despliegue del Step 6.
 
-## Paso 4 — Conceptos de diseño elegidos (patrones / tácticas)
+## Step 4: Design concepts y alternativas descartadas
 
 ### 1. Enfoque de la Iteración
 
@@ -255,7 +255,58 @@ En esta iteración no se introducen nuevos estilos arquitectónicos: la estructu
 | D2 | **Transactional Outbox** en Trip Command | Patrón: *Transactional Outbox* + Táctica Disponibilidad: *Transactions* | El viaje y su evento `TripUpdated` se guardan en la **misma transacción** de PostgreSQL (tabla `outbox`). Un proceso independiente (*Outbox Relay*) los publica en Kafka. Si el servicio cae, el evento queda persistido y se publica al recuperarse: ningún cambio se pierde. | QA-1, QA-4, CRN-12 | ADR-016 |
 | D3 | **Eventos autocontenidos** | Patrón: *Event-Carried State Transfer* + Táctica Performance: *Maintain multiple copies of data* | `TripUpdated` transporta el estado completo del viaje. Trip Query actualiza su proyección sin consultar a Trip Command, eliminando el acoplamiento síncrono detectado en la Iteración 2. | QA-1, QA-4, CRN-12 | ADR-016 |
 | D4 | **Consumidores idempotentes + reintentos + Dead Letter Queue** | Tácticas Disponibilidad: *Retry*, *Exception handling* | Kafka garantiza entrega *at-least-once*, por lo que un mensaje puede llegar dos veces. Cada consumidor registra los IDs de eventos procesados y descarta duplicados. Ante fallas transitorias se reintenta con *backoff* exponencial; si persisten, el mensaje pasa a una DLQ para revisión, sin bloquear la partición. | CRN-11, QA-4, CRN-6 | ADR-017 |
-| D5 | **Circuit Breaker + Timeout + Bulkhead por proveedor** | Tácticas
+| D5 | **Circuit Breaker + Timeout + Bulkhead por proveedor** | Tácticas Disponibilidad: *Timeout*, *Removal from service* + Patrones: *Circuit Breaker*, *Bulkhead* | Cada llamada a un proveedor externo tiene tiempo máximo. Si un proveedor falla repetidamente, el circuito se abre y se dejan de enviar pedidos hasta que se recupere. Cada proveedor usa su propio pool de recursos: la caída de una aerolínea no agota los hilos de las demás. | CRN-3, QA-1, QA-4 | ADR-017 |
+| D6 | **Replicación de datos y broker entre zonas** | Tácticas Disponibilidad: *Active redundancy*, *Passive redundancy*, *Heartbeat* | **Command DB:** PostgreSQL primario + réplica **sincrónica** en otra zona con failover automático (sin pérdida de datos confirmados). **Read DB:** réplicas activas en 3 zonas. **Kafka:** brokers en 3 zonas, factor de replicación 3 y mínimo de 2 réplicas confirmadas por escritura. | QA-4 | ADR-018 |
+| D7 | **Degradación controlada** | Táctica Disponibilidad: *Degradation* | Si el camino de escritura falla, el panel sigue mostrando la última versión del itinerario y los eventos se acumulan en Kafka hasta la recuperación. El usuario nunca ve un error por una falla de ingesta. | QA-4 | ADR-018 |
+| D8 | **Autoescalado horizontal** | Tácticas Performance: *Increase resources*, *Introduce concurrency* | API Gateway y Trip Query escalan por CPU / pedidos por segundo. Los consumidores de Kafka (Command, ingestores) escalan según el **lag** (mensajes pendientes), hasta el número de particiones del topic. | QA-5, QA-2 | ADR-019 |
+| D9 | **Particionado por `traveler_id`** | Táctica Escalabilidad: *Partitioning (sharding)* | La Read DB y los topics de Kafka se particionan por viajero. La carga se distribuye entre nodos y se agregan particiones a medida que crece la base de 15 M de cuentas. | QA-5 | ADR-019 |
+| D10 | **Rate limiting y load shedding priorizado** | Tácticas Performance: *Manage event rate*, *Prioritize events*, *Bound queue sizes* | Ante un pico extremo, el Gateway limita pedidos por usuario y, si se supera la capacidad, descarta primero el tráfico no crítico (ej. analítica, sincronizaciones manuales) para preservar la consulta del itinerario. | QA-5, QA-4 | ADR-019 |
+| D11 | **Caché cache-aside + CDN** | Táctica Performance: *Maintain multiple copies of data* | Trip Query consulta primero un caché en memoria (Redis) invalidado por cada `TripUpdated`. El contenido estático de la web y la app se distribuye por CDN, reduciendo el tiempo de primer despliegue en móvil. | QA-2, QA-3, CRN-10 | ADR-019 |
+| D12 | **Multirregión activo-activo con región "home"** | Tácticas Disponibilidad: *Active redundancy* (a nivel región) + Performance: *Reduce latency by locality* | Cada usuario tiene una región "home" donde se escriben sus datos, con réplica asíncrona en una región secundaria. Todas las regiones atienden tráfico. Si cae una región, sus usuarios se redirigen a la secundaria. | QA-10, CON-4, QA-4 | ADR-020 |
+| D13 | **Observabilidad orientada a SLOs** | Tácticas Disponibilidad: *Monitor*, *Heartbeat* | Métricas, trazas distribuidas y alertas sobre: disponibilidad mensual, lag de Kafka y **frescura de punta a punta**. Cada evento lleva el timestamp de origen en la fuente externa, lo que permite medir directamente el tiempo hasta que se refleja en el panel. | CRN-7, QA-1, QA-4 | ADR-021 |
+
+---
+
+### 3. Alternativas Descartadas y Justificación Técnica (Trade-offs)
+
+#### 1. Sondeo periódico de todas las casillas (vs. D1)
+* **Pros:** Simple y universal: funciona con cualquier proveedor.
+* **Por qué se descarta:** Requiere ~50.000 consultas/s, excede los límites de uso de los proveedores y la mayoría devuelve "sin novedades". Reducir la frecuencia para bajar la carga rompe directamente QA-1.
+
+#### 2. Escritura dual o transacción distribuida (2PC) entre PostgreSQL y Kafka (vs. D2)
+* **Pros:** La escritura dual es la opción más simple; 2PC garantiza atomicidad.
+* **Por qué se descarta:** La escritura dual pierde eventos si el servicio cae entre ambos pasos (CRN-12). El 2PC no es soportado de forma nativa por Kafka, bloquea recursos mientras coordina y acopla la disponibilidad de la base con la del broker (QA-4).
+
+#### 3. Backups periódicos con restauración manual (vs. D6)
+* **Pros:** Bajo costo de infraestructura.
+* **Por qué se descarta:** Restaurar demora horas; una sola recuperación manual de ~15 min consume tres meses del presupuesto de inactividad (Step 1, sección 4).
+
+#### 4. Capacidad fija dimensionada para el pico (vs. D8)
+* **Pros:** Sin complejidad de autoescalado.
+* **Por qué se descarta:** Paga capacidad ociosa la mayor parte del tiempo y aun así falla si la disrupción supera el pico estimado (el 5× es un supuesto).
+
+#### 5. Topologías multirregión alternativas (vs. D12)
+
+| Opción | Pros | Por qué se descarta |
+|---|---|---|
+| **Una sola región, Multi-AZ** | Simple, sin replicación entre regiones | La caída de una región completa viola QA-4; usuarios lejanos no cumplen QA-2 / QA-3 (CON-4). |
+| **Multirregión activo-pasivo** | Sin conflictos de escritura | La región pasiva queda ociosa y el failover regional es lento; no mejora la latencia global. |
+| **Multirregión activo-activo con escritura en cualquier región** | Máxima disponibilidad y localidad | Escrituras concurrentes del mismo viaje en dos regiones generan conflictos que contradicen la consistencia transaccional elegida para la deduplicación (ADR-013, CRN-6). |
+
+La región "home" combina lo mejor: todas las regiones atienden tráfico, pero las escrituras de un viajero ocurren en un único lugar.
+
+#### 6. Reintentos sin límite ante proveedores externos (vs. D5)
+* **Pros:** Ninguna actualización se descarta.
+* **Por qué se descarta:** Ante un proveedor caído, los reintentos acumulados agotan hilos y conexiones (fallas en cascada) y amplifican la carga justo cuando el proveedor intenta recuperarse.
+
+---
+
+### 4. Costo Explícito y Riesgos Asumidos
+
+> * **Mayor complejidad y costo operativo:** Más réplicas, más regiones y nuevos componentes (Outbox Relay, Redis, stack de monitoreo). Se acepta porque QA-4 y QA-5 son innegociables.
+> * **Pérdida acotada ante caída total de una región:** La réplica entre regiones es asíncrona, por lo que podrían perderse los últimos segundos de cambios de esa región. Es aceptable: la réplica sincrónica entre zonas cubre las fallas frecuentes, y los cambios perdidos se recuperan por el sondeo de reconciliación (D1).
+> * **Dependencia de los mecanismos push de los proveedores:** Las suscripciones de notificación vencen y deben renovarse periódicamente. Se registra como nuevo concern.
+> * **Datos levemente desactualizados en caché:** Acotado por la invalidación por evento y dentro de la cota de 5 minutos de QA-1.
 
 ## Paso 5 — Instanciación de elementos y responsabilidades
 
