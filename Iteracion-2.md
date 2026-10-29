@@ -240,42 +240,48 @@ sequenceDiagram
 - ADR-013: persistencia políglota (PostgreSQL en Command y base documental en Query)
 - ADR-014: documentación de APIs REST con Swagger/OpenAPI
 
-## Step 7: Análisis y Design Kanban                                                                                                                                                     
-                                                                                                                                                                                            
-    En este paso final de la iteración revisamos críticamente si se cumplió el objetivo propuesto, actualizamos el estado de los requerimientos en el tablero *Design Kanban* e             
-  identificamos nuevos desafíos técnicos que alimentarán las próximas iteraciones.                                                                                                          
-                                                                                                                                                                                            
-    ---                                                                                                                                                                                     
-                                                                                                                                                                                            
-    ### 1. Revisión del Objetivo y Propósito del Diseño                                                                                                                                     
-                                                                                                                                                                                            
-    * **¿Se cumplió el Iteration Goal (CRN-1)?**                                                                                                                                            
-      **SÍ.** Se definió la macro-estructura del sistema mediante una arquitectura heterogénea (Multi-tier en presentación, microservicios en lógica de negocio y bus de eventos para       
-  ingesta). Se establecieron los límites de los subsistemas, las responsabilidades de cada componente y los mecanismos de comunicación en la vista C&C.
-    * **¿Se cumplió el Design Purpose?**
-      **SÍ.** Quedaron fijadas las bases estructurales más costosas de cambiar, aislando los caminos críticos para proteger la disponibilidad (QA-4), la escalabilidad (QA-5) y la seguridad
-  de las credenciales (QA-6).
-    * **¿Se verificaron las medidas de respuesta numéricas?**
-      **No todavía.** En la Iteración 1 se definieron las estructuras para hacerlas posibles (por ejemplo, separar lectura de escritura). La verificación empírica de latencias exactas (<  
-  800 ms) y tolerancia a fallas se aborda con tácticas finas en las iteraciones siguientes y en las pruebas del prototipo.
-  
-    ---
-  
-    ### 2. Estado del Design Kanban
-  
-    El progreso del backlog tras la Iteración 1 queda reflejado en las tres columnas:
-  
-    | Not Yet Addressed (Aún no abordados) | Partially Addressed (Parcialmente abordados) | Completely Addressed (Completamente abordados) |
-    |---|---|---|
-    | **UC2** (Filtrar remitentes)<br>**UC3** (Gestión manual)<br>**UC5** (Archivar viajes)<br>**UC6** (Agencia preferida)<br>**UC7** (Compartir itinerario)<br>**UC8** (Consultas de       
-  analítica)<br>**QA-2** (Latencia web < 800 ms)<br>**QA-3** (Latencia móvil < 1,4 s)<br>**QA-7** (Seguridad itinerarios)<br>**QA-8** (Interoperabilidad APIs)<br>**QA-9** (Nuevos          
-  transportes)<br>**QA-10** (Multirregión fino)<br>**QA-11** (Usabilidad GPS)<br>*Módulo avanzado (2da entrega)* | **UC1** (Ingesta correos - estructura macro)<br>**UC4** (Visualizar      
-  viajes - modelo lectura)<br>**UC9** (Ingesta APIs - wrapper macro)<br>**QA-1** (Frescura < 5 min - bus asíncrono)<br>**QA-4** (Disponibilidad 99,988 % - aislamiento fallas)<br>**QA-5**  
-  (Escalabilidad 15M - desacople elástico)<br>**QA-6** (Seguridad correos - secret store)<br>**CRN-2** (Aislar analítica - pipeline separado)<br>**CRN-3** (Resiliencia terceros - buffer   
-  eventos)<br>**CRN-4** (Custodia de datos - cifrado) | **CRN-1** (Establecer la estructura general del sistema)<br>**CON-1** (Acceso web y móvil)<br>**CON-2** (Uso de APIs
-  estándar)<br>**CON-4** (Operación global multirregión)<br>**CON-5** (Autorización explícita OAuth) |
-  
-    ---
+## Step 7: Análisis y Design Kanban
+
+En este paso final de la iteración revisamos críticamente si se cumplió el objetivo propuesto, actualizamos el estado de los requerimientos en el tablero *Design Kanban* e identificamos nuevos desafíos técnicos que alimentarán las próximas iteraciones.
+
+---
+
+### 1. Revisión del Objetivo y Propósito del Diseño
+
+* **¿Se cumplió el Iteration Goal (CRN-1)?**
+  **SÍ.** Se definió la macro-estructura del sistema mediante una arquitectura heterogénea (Multi-tier en presentación, microservicios en lógica de negocio y bus de eventos para ingesta). Se establecieron los límites de los subsistemas, las responsabilidades de cada componente y los mecanismos de comunicación en la vista C&C.
+
+* **¿Se cumplió el Design Purpose?**
+  **SÍ.** Quedaron fijadas las bases estructurales más costosas de cambiar, aislando los caminos críticos para proteger la disponibilidad (QA-4), la escalabilidad (QA-5) y la seguridad de las credenciales (QA-6).
+
+* **¿Se verificaron las medidas de respuesta numéricas?**
+  **No todavía.** En la Iteración 1 se definieron las estructuras para hacerlas posibles (por ejemplo, separar lectura de escritura). La verificación empírica de latencias exactas (< 800 ms) y tolerancia a fallas se aborda con tácticas finas en las iteraciones siguientes y en las pruebas del prototipo.
+
+---
+
+### 2. Estado del Design Kanban
+
+El progreso del backlog tras la Iteración 1 queda reflejado en las tres columnas:
+
+| Not Yet Addressed (Aún no abordados) | Partially Addressed (Parcialmente abordados) | Completely Addressed (Completamente abordados) |
+|---|---|---|
+| **UC2** (Filtrar remitentes)<br>**UC3** (Gestión manual)<br>**UC5** (Archivar viajes)<br>**UC6** (Agencia preferida)<br>**UC7** (Compartir itinerario)<br>**UC8** (Consultas de analítica)<br>**QA-2** (Latencia web < 800 ms)<br>**QA-3** (Latencia móvil < 1,4 s)<br>**QA-7** (Seguridad itinerarios)<br>**QA-8** (Interoperabilidad APIs)<br>**QA-9** (Nuevos transportes)<br>**QA-10** (Multirregión fino)<br>**QA-11** (Usabilidad GPS)<br>*Módulo avanzado (2da entrega)* | **UC1** (Ingesta correos - estructura macro)<br>**UC4** (Visualizar viajes - modelo lectura)<br>**UC9** (Ingesta APIs - wrapper macro)<br>**QA-1** (Frescura < 5 min - bus asíncrono)<br>**QA-4** (Disponibilidad 99,988 % - aislamiento fallas)<br>**QA-5** (Escalabilidad 15M - desacople elástico)<br>**QA-6** (Seguridad correos - secret store)<br>**CRN-2** (Aislar analítica - pipeline separado)<br>**CRN-3** (Resiliencia terceros - buffer eventos)<br>**CRN-4** (Custodia de datos - cifrado) | **CRN-1** (Establecer la estructura general del sistema)<br>**CON-1** (Acceso web y móvil)<br>**CON-2** (Uso de APIs estándar)<br>**CON-4** (Operación global multirregión)<br>**CON-5** (Autorización explícita OAuth) |
+
+---
+
+### 3. Nuevas Preocupaciones Arquitectónicas Generadas (New Concerns)
+
+Siguiendo el principio de ADD de que *"el diseño genera nuevos requerimientos"*, se incorporan al backlog:
+
+* **CRN-5 (Definición formal de contratos - Spec-driven):** Necesidad de especificar formalmente los contratos de endpoints (OpenAPI 3.0) y de eventos (AsyncAPI) antes de codificar.
+* **CRN-6 (Deduplicación e Idempotencia):** Reglas para evitar registrar reservas duplicadas si un mismo vuelo llega en simultáneo por correo y por la API de la aerolínea.
+* **CRN-7 (Observabilidad y Trazabilidad):** Monitoreo distribuido para medir la cota de 5 minutos (QA-1) y auditar el tiempo de actividad mensual (QA-4).
+
+---
+
+### 4. Próxima Iteración (Hacia la Iteración 2)
+
+* **Objetivo de la Iteración 2:** Diseñar las estructuras internas que soportan la **Primary Functionality** (UC1, UC4 y UC9): descomposición interna de los servicios, modelo de dominio y definición de interfaces y contratos formales.
   
     ### 3. Nuevas Preocupaciones Arquitectónicas Generadas (New Concerns)
     Siguiendo el principio de ADD de que *"el diseño genera nuevos requerimientos"*, se incorporan al backlog:
