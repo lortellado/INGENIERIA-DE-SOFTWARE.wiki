@@ -251,7 +251,7 @@ En este paso adaptamos los conceptos de diseño a componentes de software con re
 ### 2. Relaciones de Comunicación e Interfaces Preliminares
 * **Clientes → API Gateway:** Sincrónico vía HTTPS / REST con token de sesión en la cabecera.
 * **API Gateway → Servicios internos:** Sincrónico por red privada protegida.
-* **Servicios de Ingesta y Negocio entre sí:** Asincrónico mediante eventos (`ReservaDetectada`, `ViajeActualizado`) a través del Bus de Eventos.
+* **Servicios de Ingesta y Negocio entre sí:** Asincrónico mediante eventos (`ReservationDetected`, `TripUpdated`) a través del Bus de Eventos.
 * **Servicio de Correo → Proveedores externos:** Conexión segura OAuth con permisos mínimos de lectura (CON-5).
 
 > **Nota metodológica:** En esta etapa de la Iteración 1 todavía es temprano para definir interfaces en detalle (endpoints exactos o esquemas de campos); los contratos formales se especificarán en la Iteración 2 bajo el enfoque *Spec-driven*.
@@ -327,13 +327,13 @@ flowchart TD
     EML -->|"Lee tokens"| SEC
     PRV <-->|"APIs estándar"| EXT
 
-    EML ==>|"ReservaDetectada"| BUS
-    PRV ==>|"ActualizacionExterna"| BUS
-    CMD ==>|"ViajeActualizado"| BUS
+    EML ==>|"ReservationDetected"| BUS
+    PRV ==>|"ReservationDetected"| BUS
+    CMD ==>|"TripUpdated"| BUS
 
-    BUS ==>|"Eventos de Ingesta"| CMD
-    BUS ==>|"ViajeActualizado"| QRY
-    BUS ==>|"ViajeActualizado"| ANA
+    BUS ==>|"ReservationDetected"| CMD
+    BUS ==>|"TripUpdated"| QRY
+    BUS ==>|"TripUpdated"| ANA
 
     CMD --> WDB
     QRY --> RDB
@@ -375,7 +375,21 @@ flowchart TD
 
 > **Por qué importa:** Cada elemento tiene una responsabilidad única y bien delimitada (High Cohesion), desacoplada de los demás (Low Coupling), lo que evita la deuda técnica y garantiza que una falla en la ingesta jamás tumbe el panel de lectura.
 
-## ADR-001: Desacoplar consulta de ingesta mediante servicios independientes y bus de eventos
+### 3. Decisiones Registradas (ADRs)
+
+| ADR | Título | Decisión del Step 4 |
+|---|---|---|
+| [ADR-001](ADRs-IT1#adr-001) | Descomposición en microservicios | Microservicios independientes |
+| [ADR-002](ADRs-IT1#adr-002) | Separación de lectura y escritura (CQRS) | CQRS |
+| [ADR-003](ADRs-IT1#adr-003) | Bus de eventos publish-subscribe (Kafka) | Event Bus |
+| [ADR-004](ADRs-IT1#adr-004) | API Gateway como único punto de entrada | API Gateway |
+| [ADR-005](ADRs-IT1#adr-005) | Identity Provider con tokens JWT | API Gateway / Identity |
+| [ADR-006](ADRs-IT1#adr-006) | Bóveda de secretos y OAuth para correos | Custodia de tokens |
+| [ADR-007](ADRs-IT1#adr-007) | Pipeline analítico desacoplado | Pipeline analítico |
+| [ADR-008](ADRs-IT1#adr-008) | Redundancia activa multi-AZ | Redundancia activa |
+| [ADR-009](ADRs-IT1#adr-009) | Monitoreo de salud de instancias | Heartbeat |
+
+---
 
 ## Step 7: Análisis y Design Kanban
 
@@ -402,7 +416,7 @@ El progreso del backlog tras la Iteración 1 queda reflejado en las tres columna
 
 | Not Yet Addressed (Aún no abordados) | Partially Addressed (Parcialmente abordados) | Completely Addressed (Completamente abordados) |
 |---|---|---|
-| **UC2** (Filtrar remitentes)<br>**UC3** (Gestión manual)<br>**UC5** (Archivar viajes)<br>**UC6** (Agencia preferida)<br>**UC7** (Compartir itinerario)<br>**UC8** (Consultas de analítica)<br>**QA-2** (Latencia web < 800 ms)<br>**QA-3** (Latencia móvil < 1,4 s)<br>**QA-7** (Seguridad itinerarios)<br>**QA-8** (Interoperabilidad APIs)<br>**QA-9** (Nuevos transportes)<br>**QA-10** (Multirregión fino)<br>**QA-11** (Usabilidad GPS)<br>*Módulo avanzado (2da entrega)* | **UC1** (Ingesta correos - estructura macro)<br>**UC4** (Visualizar viajes - modelo lectura)<br>**UC9** (Ingesta APIs - wrapper macro)<br>**QA-1** (Frescura < 5 min - bus asíncrono)<br>**QA-4** (Disponibilidad 99,988 % - aislamiento fallas)<br>**QA-5** (Escalabilidad 15M - desacople elástico)<br>**QA-6** (Seguridad correos - secret store)<br>**CRN-2** (Aislar analítica - pipeline separado)<br>**CRN-3** (Resiliencia terceros - buffer eventos)<br>**CRN-4** (Custodia de datos - cifrado) | **CRN-1** (Establecer la estructura general del sistema)<br>**CON-1** (Acceso web y móvil)<br>**CON-2** (Uso de APIs estándar)<br>**CON-4** (Operación global multirregión)<br>**CON-5** (Autorización explícita OAuth) |
+| **UC2** (Filtrar remitentes)<br>**UC3** (Gestión manual)<br>**UC5** (Archivar viajes)<br>**UC6** (Agencia preferida)<br>**UC7** (Compartir itinerario)<br>**UC8** (Consultas de analítica)<br>**QA-2** (Latencia web < 800 ms)<br>**QA-3** (Latencia móvil < 1,4 s)<br>**QA-7** (Seguridad itinerarios)<br>**QA-8** (Interoperabilidad APIs)<br>**QA-9** (Nuevos transportes)<br>**QA-10** (Multirregión fino)<br>**QA-11** (Usabilidad GPS)<br>**CON-4** (Operación global multirregión)<br>*Módulo avanzado (2da entrega)* | **UC1** (Ingesta correos - estructura macro)<br>**UC4** (Visualizar viajes - modelo lectura)<br>**UC9** (Ingesta APIs - wrapper macro)<br>**QA-1** (Frescura < 5 min - bus asíncrono)<br>**QA-4** (Disponibilidad 99,988 % - aislamiento fallas)<br>**QA-5** (Escalabilidad 15M - desacople elástico)<br>**QA-6** (Seguridad correos - secret store)<br>**CRN-2** (Aislar analítica - pipeline separado)<br>**CRN-3** (Resiliencia terceros - buffer eventos)<br>**CRN-4** (Custodia de datos - cifrado)<br>**CON-3** (Interoperabilidad con correo - Email Ingestion) |**CRN-1** (Establecer la estructura general del sistema)<br>**CON-1** (Acceso web y móvil)<br>**CON-2** (Uso de APIs estándar)<br>**CON-5**(Autorización explícita OAuth) |
 
 ---
 
