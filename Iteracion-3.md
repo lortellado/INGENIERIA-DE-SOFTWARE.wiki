@@ -135,8 +135,7 @@ Siguiendo el principio *"let risk be your guide"*, se eligen primero QA-1, QA-4 
 | **CRN-7** | Concern | La arquitectura debe permitir **medir** el cumplimiento de QA-1 y QA-4. |
 
 > **Criterio rector de la iteración:** Ningún punto único de falla, capacidad elástica y ningún evento perdido.
-
-## Paso 3 — Elementos a refinar   
+   
 ## Step 3: Elementos a refinar
 
 ### 1. Elementos Seleccionados
