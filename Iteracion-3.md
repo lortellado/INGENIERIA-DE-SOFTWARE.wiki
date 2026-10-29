@@ -103,6 +103,39 @@ Para que las decisiones de esta iteración se justifiquen con datos y no solo co
 
 ## Paso 2 — Objetivo de la iteración
 
+### 1. Definición del Goal
+
+* **Iteration Goal:** **Satisfacer los escenarios de frescura (QA-1), disponibilidad (QA-4) y escalabilidad (QA-5), diseñando las tácticas de tolerancia a fallas, elasticidad e ingesta en tiempo cercano al real, y la topología de despliegue que las soporta.**
+
+---
+
+### 2. Fundamento Metodológico
+
+Con la estructura general (Iteración 1) y la funcionalidad primaria (Iteración 2) ya resueltas, el roadmap de ADD para sistemas *greenfield* indica que las iteraciones siguientes deben **refinar los atributos de calidad que quedaron parcialmente abordados**.
+
+Siguiendo el principio *"let risk be your guide"*, se eligen primero QA-1, QA-4 y QA-5 porque:
+* Son los únicos escenarios **(H, H)** que siguen parciales tras la Iteración 2.
+* Están fuertemente acoplados entre sí: los picos de carga (QA-5) ocurren durante disrupciones masivas, que es cuando el sistema no puede caerse (QA-4) y las actualizaciones deben llegar a tiempo (QA-1). Diseñarlos por separado llevaría a decisiones contradictorias.
+* Condicionan la **topología de despliegue**, una decisión costosa de revertir que debe tomarse antes de refinar tácticas internas a cada servicio (Iteración 4).
+
+---
+
+### 3. Drivers Seleccionados
+
+| Driver | Tipo | Fuerza que ejerce sobre el diseño |
+|---|---|---|
+| **QA-1** (Frescura < 5 min) | QA (H, H) | Exige reemplazar el sondeo de correos por una estrategia de ingesta escalable y garantizar que ningún evento se pierda en el camino. |
+| **QA-4** (≤ 5 min/mes) | QA (H, H) | Exige eliminar los puntos únicos de falla que quedan (bases de datos y Kafka) con recuperación automática en segundos. |
+| **QA-5** (Picos 5×) | QA (H, H) | Exige capacidad elástica y protección ante sobrecarga, manteniendo QA-1 y QA-2 durante el pico. |
+| **QA-2 / QA-3** (Latencia) | QA (H, M) | Las tácticas de escalado deben sostener ≤ 800 ms y < 1,4 s bajo carga. |
+| **QA-10** / **CON-4** (Multirregión) | QA (M, H) / Constraint | La topología de zonas y regiones debe quedar preparada para la operación global. |
+| **CRN-3**, **CRN-11** | Concerns | Fallas de terceros y de la base de escritura no deben bloquear ni perder datos. |
+| **CRN-10** | Concern | Caché del modelo de lectura para sostener la latencia en picos. |
+| **CRN-12** | Concern | Publicación de eventos confiable y autocontenida entre Command y Query. |
+| **CRN-7** | Concern | La arquitectura debe permitir **medir** el cumplimiento de QA-1 y QA-4. |
+
+> **Criterio rector de la iteración:** Ningún punto único de falla, capacidad elástica y ningún evento perdido.
+
 ## Paso 3 — Elementos a refinar
 
 ## Paso 4 — Conceptos de diseño elegidos (patrones / tácticas)
