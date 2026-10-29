@@ -214,3 +214,162 @@ Opción elegida: **"Opción 3: Spec-first"**, porque el contrato es la fuente de
 * Relacionado con ADR-022 (Schema Registry)
 
 ---
+<a id="adr-027"></a>
+
+# ADR-027: Integración con la Agencia Preferida y Tareas Programadas
+
+* **Estado:** aceptado
+* **Fecha:** 2026-10-29
+* **Decisores:** Equipo de Arquitectura Trotamundos
+* **Iteración ADD:** Iteración 4
+
+## Contexto y problema
+Quedan tres necesidades sin componente responsable. Primero, el enunciado pide integrarse con la agencia preferida para resolver problemas (UC6). Segundo, los viajes terminados tienen que archivarse automáticamente (UC5). Tercero, las suscripciones push de correo vencen y hay que renovarlas (CRN-13).
+
+## Drivers de la decisión
+* **UC6:** Resolución de problemas con la agencia preferida.
+* **UC5:** Archivado automático de viajes completados.
+* **CRN-13:** Renovación de suscripciones push.
+
+## Opciones consideradas
+* **Opción 1:** Resolver todo dentro de Trip Command.
+* **Opción 2:** Procesos manuales (el usuario contacta a la agencia y archiva sus viajes).
+* **Opción 3:** Un servicio Agency Integration (adaptador hacia la agencia) y un Scheduler para las tareas periódicas.
+
+## Decisión
+Opción elegida: **"Opción 3"**, porque Agency Integration abre casos con el contexto del viaje y recibe las respuestas como eventos, aislando las particularidades de cada agencia. El Scheduler ejecuta el archivado diario (según la fecha de fin en la zona horaria del viaje) y renueva las suscripciones antes de que venzan.
+
+### Consecuencias
+* Positivas:
+  * Trip Command no se mezcla con integraciones externas ni tareas periódicas.
+  * El archivado respeta la zona horaria de cada viaje.
+* Negativas:
+  * Dos componentes nuevos que desplegar.
+
+## Pros y contras de las opciones
+* **Opción 1 (Todo en Trip Command):** Bueno porque no agrega servicios. Malo porque mezcla responsabilidades y acopla el núcleo a terceros.
+* **Opción 2 (Manual):** Bueno porque no requiere desarrollo. Malo porque no cumple lo que pide el enunciado.
+* **Opción 3:** Bueno porque separa responsabilidades. Malo porque suma componentes.
+
+## Enlaces
+* Relacionado con ADR-015 (Notificaciones push, Iteración 3)
+
+---
+
+<a id="adr-028"></a>
+
+# ADR-028: Anonimización de Datos Analíticos
+
+* **Estado:** aceptado
+* **Fecha:** 2026-10-29
+* **Decisores:** Equipo de Arquitectura Trotamundos
+* **Iteración ADD:** Iteración 4
+
+## Contexto y problema
+El pipeline analítico (ADR-007) copia los eventos de viajes al almacén analítico para su monetización. Esos eventos contienen datos personales, y el equipo de datos no necesita saber quién viaja para analizar tendencias, destinos o cancelaciones.
+
+## Drivers de la decisión
+* **CRN-2:** Analítica separada de la operación.
+* **CRN-4:** Protección de datos personales.
+* **UC8:** Consultas analíticas.
+
+## Opciones consideradas
+* **Opción 1:** Cargar los datos tal cual.
+* **Opción 2:** Anonimizar en el almacén, después de cargarlos.
+* **Opción 3:** Seudonimizar en Analytics Ingestion, antes de cargar los datos.
+
+## Decisión
+Opción elegida: **"Opción 3: Seudonimización antes de cargar"**, porque los datos personales nunca llegan al almacén analítico. Se reemplazan por identificadores seudónimos que permiten agrupar viajes de una misma persona sin saber quién es.
+
+### Consecuencias
+* Positivas:
+  * El equipo de datos trabaja sin acceso a información personal.
+  * Una filtración del almacén no expone identidades.
+* Negativas:
+  * Algunos análisis individuales no son posibles.
+
+## Pros y contras de las opciones
+* **Opción 1 (Tal cual):** Bueno porque no pierde información. Malo porque expone datos personales innecesariamente.
+* **Opción 2 (Anonimizar después):** Bueno porque es más flexible. Malo porque los datos personales llegan a almacenarse.
+* **Opción 3 (Antes de cargar):** Bueno porque nunca se almacenan. Malo porque limita algunos análisis.
+
+## Enlaces
+* Amplía ADR-007 (Pipeline analítico, Iteración 1)
+
+---
+
+<a id="adr-029"></a>
+
+# ADR-029: Internacionalización y Uso de GPS en el Cliente
+
+* **Estado:** aceptado
+* **Fecha:** 2026-10-29
+* **Decisores:** Equipo de Arquitectura Trotamundos
+* **Iteración ADD:** Iteración 4
+
+## Contexto y problema
+El sistema opera en varias regiones (ADR-020), pero falta resolver idioma, formatos y zonas horarias (resto de QA-10). Un vuelo que sale de Buenos Aires y llega a Madrid tiene horarios en dos zonas distintas. Además, el enunciado pide aprovechar capacidades nativas del móvil, como el GPS (QA-11).
+
+## Drivers de la decisión
+* **QA-10:** Internacionalización (idioma, formatos, zonas horarias).
+* **QA-11:** Uso del GPS en el contexto del viaje.
+
+## Opciones consideradas
+* **Opción 1:** Traducir y formatear en el servidor según el usuario, y guardar las fechas en la hora local del servidor.
+* **Opción 2:** Fechas en UTC con la zona horaria de cada tramo; idioma y formato resueltos en el cliente; GPS usado en la app con permiso explícito.
+
+## Decisión
+Opción elegida: **"Opción 2"**, porque cada tramo conserva su zona horaria real y el cliente muestra todo en el idioma y formato del usuario sin cargar al servidor. La app pide permiso de ubicación y calcula rutas a los puntos del itinerario (por ejemplo, del aeropuerto al hotel).
+
+### Consecuencias
+* Positivas:
+  * Los horarios son correctos aunque el viaje cruce zonas horarias.
+  * Agregar un idioma no requiere cambios en el backend.
+* Negativas:
+  * Cada cliente (web y móvil) mantiene sus propios archivos de traducción.
+
+## Pros y contras de las opciones
+* **Opción 1 (Servidor):** Bueno porque centraliza. Malo porque las fechas en hora del servidor generan errores entre zonas horarias y agrega carga.
+* **Opción 2 (Cliente + UTC):** Bueno porque es correcto y liviano para el servidor. Malo porque duplica traducciones entre clientes.
+
+## Enlaces
+* Relacionado con ADR-020 (Multirregión, Iteración 3) y ADR-010 (Clientes, Iteración 2)
+
+---
+
+<a id="adr-030"></a>
+
+# ADR-030: Escalado Programado según Patrones de Uso
+
+* **Estado:** aceptado
+* **Fecha:** 2026-10-29
+* **Decisores:** Equipo de Arquitectura Trotamundos
+* **Iteración ADD:** Iteración 4
+
+## Contexto y problema
+La redundancia en 3 zonas y 2 regiones aumenta el costo de infraestructura (CRN-14). El enunciado indica que hay picos conocidos entre domingo y lunes y entre jueves y viernes. El autoescalado reacciona a la carga, pero tarda unos segundos y no reduce capacidad de forma anticipada.
+
+## Drivers de la decisión
+* **CRN-14:** Costo de infraestructura.
+* **QA-5:** Escalabilidad ante picos.
+
+## Opciones consideradas
+* **Opción 1:** Solo autoescalado reactivo (ADR-019).
+* **Opción 2:** Escalado programado según los picos conocidos, combinado con el autoescalado reactivo.
+
+## Decisión
+Opción elegida: **"Opción 2"**, porque se agrega capacidad antes de los picos de domingo-lunes y jueves-viernes y se reduce fuera de ellos. El autoescalado reactivo sigue cubriendo los picos imprevistos, como las disrupciones climáticas.
+
+### Consecuencias
+* Positivas:
+  * Menor costo fuera de los picos.
+  * Los picos conocidos encuentran la capacidad ya lista.
+* Negativas:
+  * Hay que revisar periódicamente los horarios programados.
+
+## Pros y contras de las opciones
+* **Opción 1 (Solo reactivo):** Bueno porque es simple. Malo porque reacciona tarde a picos previsibles y no aprovecha lo que ya se sabe del uso.
+* **Opción 2 (Programado + reactivo):** Bueno porque anticipa y ahorra. Malo porque requiere mantener la programación.
+
+## Enlaces
+* Amplía ADR-019 (Autoescalado, Iteración 3)
