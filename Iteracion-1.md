@@ -244,7 +244,7 @@ En este paso adaptamos los conceptos de diseño a componentes de software con re
 * **Almacén Analítico:** Base de datos orientada a estadísticas masivas para el equipo de datos.
 
 #### F. Despliegue e Infraestructura
-* Todos los servicios se empaquetan en **contenedores (Docker)** para garantizar que corran de forma idéntica en cualquier servidor, distribuidos en múltiples centros de datos / zonas de disponibilidad (**Multi-AZ**) para tolerar caídas físicas de máquinas sin cortar el servicio (SLA 99,988 % de QA-4).
+* Todos los servicios se empaquetan en **contenedores (Docker)** para garantizar que corran de forma idéntica en cualquier servidor, distribuidos en múltiples centros de datos / zonas de disponibilidad para tolerar caídas físicas de máquinas sin cortar el servicio (SLA 99,988 % de QA-4).
 
 ---
 
@@ -254,12 +254,12 @@ En este paso adaptamos los conceptos de diseño a componentes de software con re
 * **Servicios de Ingesta y Negocio entre sí:** Asincrónico mediante eventos (`ReservationDetected`, `TripUpdated`) a través del Bus de Eventos.
 * **Servicio de Correo → Proveedores externos:** Conexión segura OAuth con permisos mínimos de lectura (CON-5).
 
-> **Nota metodológica:** En esta etapa de la Iteración 1 todavía es temprano para definir interfaces en detalle (endpoints exactos o esquemas de campos); los contratos formales se especificarán en la Iteración 2 bajo el enfoque *Spec-driven*.
+> **Nota:** En esta etapa de la Iteración 1 todavía es temprano para definir interfaces en detalle (endpoints exactos o esquemas de campos); los contratos formales se especificarán en la Iteración 2 bajo el enfoque *Spec-driven*.
 
 ---
 
 ### 3. Nuevas Preocupaciones Arquitectónicas Detectadas (New Concerns)
-Siguiendo la metodología ADD (Filmina 30), el diseño genera nuevos desafíos técnicos para el backlog:
+Siguiendo la metodología ADD, el diseño genera nuevos desafíos técnicos para el backlog:
 * **CRN-5 (Definición de Contratos):** Necesidad de redactar contratos de interfaz formales (OpenAPI para REST y AsyncAPI para el bus de eventos) antes de construir el prototipo.
 * **CRN-6 (Deduplicación y Consistencia Eventual):** Mecanismos para evitar registrar reservas duplicadas si un mismo viaje llega tanto por correo como por la API de la aerolínea.
 * **CRN-7 (Observabilidad y Monitoreo):** Tácticas para auditar y monitorear los tiempos de procesamiento para verificar empíricamente que las actualizaciones demoren menos de 5 minutos (QA-1) y la disponibilidad se mantenga en 99,988 % (QA-4).
