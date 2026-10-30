@@ -7,7 +7,7 @@ Diseño de la arquitectura del sistema **Trotamundos** aplicando **ADD (Attribut
 | Nombre | Usuario GitHub |
 |---|---|
 | Liz Ortellado | lortellado |
-| Valentin Berthelot |  |
+| Valentin Berthelot | vBerthe21 |
 | Malena Camio | Malena-ing |
 | Fiorella Ferreri | fioreferreri-lab |
 
