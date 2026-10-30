@@ -193,21 +193,21 @@ Opción elegida: **"Opción 2: Persistencia Políglota — PostgreSQL para Comma
 > **Nota:** Esta decisión planteaba documentar las APIs a partir del código (*code-first*). En la Iteración 4 se reemplazó por un enfoque *spec-first*, en el que los contratos OpenAPI y AsyncAPI se escriben antes del código, como pide el enfoque *spec-driven* del enunciado. Se conserva como registro de la evolución del diseño.
 
 ## Contexto y problema
-Los microservicios de Trotamundos exponen endpoints REST y publican/consumen eventos en Kafka. Se requiere una forma estándar, accesible y visual de documentar los contratos de las APIs REST para permitir pruebas interactivas durante el desarrollo del prototipo ejecutable (MVP), alineándose con las directivas de la cátedra (filmina 35).
+Los microservicios de Trotamundos exponen endpoints REST y publican/consumen eventos en Kafka. Se requiere una forma estándar, accesible y visual de documentar los contratos de las APIs REST para permitir pruebas interactivas durante el desarrollo del prototipo ejecutable (MVP).
 
 ## Drivers de la decisión
-* **CRN-5:** Selección de herramientas para documentación de APIs (filmina 35).
+* **CRN-5:** Selección de herramientas para documentación de APIs.
 * **CON-2:** Uso de APIs estándar para integración con clientes y terceros.
 * **QA-8:** Interoperabilidad y claridad en el intercambio de datos.
 * **Criterios de evaluación del TPE:** Capacidad de probar interactivamente el prototipo.
 
 ## Opciones consideradas
 * **Opción 1:** Sin documentación formal (código puro sin herramientas interactivas).
-* **Opción 2:** REST + JSON documentado con Swagger / OpenAPI (Filmina 35) y esquemas JSON para Kafka.
+* **Opción 2:** REST + JSON documentado con Swagger / OpenAPI y esquemas JSON para Kafka.
 * **Opción 3:** Documentación manual estática en páginas de la Wiki o archivos de texto.
 
 ## Decisión
-Opción elegida: **"Opción 2: REST + JSON documentado con Swagger / OpenAPI y esquemas JSON para Kafka"**, porque sigue al pie de la letra la directiva de la filmina 35 de la cátedra. Permite que cualquier desarrollador o docente pruebe los endpoints directamente desde el navegador mediante Swagger UI (`/swagger-ui`), sin sobrecarga operativa.
+Opción elegida: **"Opción 2: REST + JSON documentado con Swagger / OpenAPI y esquemas JSON para Kafka"**. Permite que cualquier desarrollador o docente pruebe los endpoints directamente desde el navegador mediante Swagger UI (`/swagger-ui`), sin sobrecarga operativa.
 
 ### Consecuencias
 * Positivas:
@@ -219,7 +219,7 @@ Opción elegida: **"Opción 2: REST + JSON documentado con Swagger / OpenAPI y e
 
 ## Pros y contras de las opciones
 * **Opción 1 (Sin documentación):** Bueno porque no suma librerías. Malo porque dificulta evaluar el prototipo y contradice las recomendaciones de la cátedra.
-* **Opción 2 (Swagger/OpenAPI):** Bueno porque está validado en la filmina 35 y expone la UI web para pruebas inmediatas. Malo porque exige mantener las anotaciones al día.
+* **Opción 2 (Swagger/OpenAPI):** Bueno porque expone la UI web para pruebas inmediatas. Malo porque exige mantener las anotaciones al día.
 * **Opción 3 (Manual en Wiki):** Bueno porque es texto libre. Malo porque se desactualiza rápido y no permite probar endpoints en vivo.
 
 ## Enlaces
