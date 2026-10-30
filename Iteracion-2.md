@@ -40,7 +40,7 @@ Para estructurar internamente los servicios de back-end y definir las unidades d
 
 ## Step 5: Instanciación
 
-En este paso bajamos los conceptos teóricos a decisiones técnicas concretas para cada servicio, definiendo las tecnologías elegidas y las alternativas descartadas (Filminas 34 y 35):
+En este paso bajamos los conceptos teóricos a decisiones técnicas concretas para cada servicio, definiendo las tecnologías elegidas y las alternativas descartadas:
 
 ### 1. Decisiones de Instanciación Tecnológica
 
@@ -65,7 +65,7 @@ En este paso bajamos los conceptos teóricos a decisiones técnicas concretas pa
    * **Eventos asíncronos:** Mensajes estandarizados en formato JSON con esquemas claros y consistentes.
 
 5. **Táctica de Modificabilidad: Externalizar Configuraciones (*Externalize Configurations*):**
-   * Todos los parámetros variables (cadenas de conexión a bases de datos, direcciones de Kafka, puertos y secretos) se desacoplan del código fuente y se inyectan mediante variables de entorno (Filmina 35).
+   * Todos los parámetros variables (cadenas de conexión a bases de datos, direcciones de Kafka, puertos y secretos) se desacoplan del código fuente y se inyectan mediante variables de entorno.
 
 ## Step 6: Vistas e interfaces identificadas
 
