@@ -15,10 +15,7 @@ En esta segunda iteración se parte del estado del *Design Kanban* obtenido al f
 * **Iteration Goal:** **Definir las estructuras de software internas, el modelo de dominio y los contratos de interfaz que soportan la funcionalidad primaria (UC1, UC4 y UC9).**
 
 ### Justificación Metodológica 
- Una vez definido el esqueleto general en la Iteración 1, la arquitectura debe establecer las **unidades de implementación**:  
-  la descomposición en capas de software, las clases conceptuales del negocio y los contratos formales entre componentes. Sin un  
-  **Modelo de Dominio** estructurado y contratos claros, la implementación del prototipo carecería de cohesión y trazabilidad con 
-  los requerimientos.  
+ Una vez definido el esqueleto general en la Iteración 1, la arquitectura debe establecer las **unidades de implementación**: la descomposición en capas de software, las clases conceptuales del negocio y los contratos formales entre componentes. Sin un **Modelo de Dominio** estructurado y contratos claros, la implementación del prototipo carecería de cohesión y trazabilidad con los requerimientos.  
 
 ## Step 3: Elementos a refinar
 
