@@ -189,6 +189,10 @@ Igual que en la Iteración 3, no agregamos estilos nuevos. Las decisiones son t�
 | Abrir un caso con la agencia preferida | UC6 |
 
 Los eventos que viajan por Kafka son: notificación de correo o proveedor, reserva detectada, viaje actualizado, viaje compartido y caso de agencia actualizado.
+
+--------
+
+
 ## Step 6: Sketch de vistas y registro de decisiones
 
 ### Vista de módulos: servicios de ingesta
