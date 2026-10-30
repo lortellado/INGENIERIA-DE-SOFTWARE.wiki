@@ -101,8 +101,6 @@ A partir del backlog cargado en el Step 1, se seleccionan los drivers que impone
 | **CRN-3** (Resiliencia ante terceros) | Concern | Exige un intermediario asíncrono (broker) para absorber latencias o caídas de APIs de aerolíneas, hoteles y proveedores de correo. |
 | **CON-1** a **CON-5** | Constraints | **Todas presentes:** Acceso web/móvil (**CON-1**), APIs estándar (**CON-2**), interoperabilidad (**CON-3**), preparación multirregión (**CON-4**) y autorización explícita OAuth (**CON-5**). |
 
-> **Criterio rector de la iteración:** Seguridad perimetral, alta disponibilidad y desacoplamiento asíncrono desde el primer día.
-
 ---
 
 ### 4. Drivers Diferidos (Alcance Fuera de esta Iteración)
