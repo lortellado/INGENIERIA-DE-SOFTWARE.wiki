@@ -1,6 +1,6 @@
 **[Inicio](Home)**
 
-**Análisis inicial**
+**[Análisis inicial](Analisis-inicial)**
 - [Contexto](Contexto)
 - [Req. funcionales](Requerimientos-Funcionales)
 - [Atributos de calidad](Atributos-de-Calidad)
