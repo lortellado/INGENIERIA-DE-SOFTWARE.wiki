@@ -177,23 +177,18 @@ Igual que en la Iteración 3, no agregamos estilos nuevos. Las decisiones son t�
 | **Scheduler** | Nuevo | Tareas programadas: archivado diario y renovación de suscripciones. | D13 |
 | **Audit Log** | Nuevo | Registro inmutable de accesos a datos sensibles. | D7 |
 
-**Contratos (D10):** viven en el repositorio, en la carpeta `/specs`.
-* `openapi.yaml`: endpoints del panel, gestión manual, compartir e integración con agencia.
-* `asyncapi.yaml`: `MailboxChanged`, `ProviderUpdateReceived`, `ReservationDetected`, `TripUpdated`, `TripShared` y `AgencyCaseUpdated`.
+**Interfaces (D10, D11):** se especifican con un enfoque *spec-first*. Las APIs REST se describen en un contrato OpenAPI y los eventos de Kafka en un contrato AsyncAPI, que el prototipo debe respetar. Las interfaces principales que exponen los casos de uso son:
 
-**Endpoints principales:**
-
-| Endpoint | Caso de uso |
+| Interfaz | Caso de uso |
 |---|---|
-| `GET /v1/viajeros/me/viajes` | UC4: panel de viajes activos |
-| `GET /v1/viajes/{id}` | UC4 / UC7: detalle (dueño o designado) |
-| `POST / PUT / DELETE /v1/viajes/{id}/reservas` | UC3: gestión manual |
-| `POST /v1/viajes/{id}/compartidos` · `DELETE …/{personaId}` | UC7: invitar o quitar designados |
-| `GET / PUT /v1/viajeros/me/whitelist` | UC2: remitentes seguros |
-| `POST /v1/viajes/{id}/casos-agencia` | UC6: abrir caso con la agencia |
+| Consultar el panel de viajes activos | UC4 |
+| Consultar el detalle de un viaje (dueño o designado) | UC4, UC7 |
+| Agregar, modificar o eliminar una reserva | UC3 |
+| Invitar o quitar personas designadas | UC7 |
+| Consultar y modificar la whitelist de remitentes | UC2 |
+| Abrir un caso con la agencia preferida | UC6 |
 
----
-
+Los eventos que viajan por Kafka son: notificación de correo o proveedor, reserva detectada, viaje actualizado, viaje compartido y caso de agencia actualizado.
 ## Step 6: Sketch de vistas y registro de decisiones
 
 ### Vista de módulos: servicios de ingesta
