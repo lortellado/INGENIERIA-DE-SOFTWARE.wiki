@@ -1,4 +1,3 @@
-# Iteración 4
 
 ## Step 1: Review inputs
 
