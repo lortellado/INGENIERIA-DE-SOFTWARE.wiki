@@ -104,7 +104,7 @@ Los microservicios de back-end carecen de interfaz de usuario propia: se comunic
 ## Drivers de la decisión
 * **Evolucionabilidad y Mantenibilidad:** Capacidad de cambiar componentes de infraestructura sin tocar la lógica del dominio.
 * **CRN-1:** Establecer estructuras internas ordenadas y reproducibles.
-* **Trazabilidad metodológica:** Alineación con las arquitecturas de referencia de la cátedra (filmina 33).
+* **Trazabilidad metodológica:** Alineación con las arquitecturas de referencia.
 
 ## Opciones consideradas
 * **Opción 1:** Arquitectura Plana (controladores que hacen llamadas directas a la base de datos).
