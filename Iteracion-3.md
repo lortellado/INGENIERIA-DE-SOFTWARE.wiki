@@ -177,21 +177,6 @@ No agregamos estilos nuevos: se mantiene la arquitectura de la Iteración 1. Lo 
 * **Read DB:** particionada por `traveler_id`, con réplicas en 3 zonas.
 * **Kafka:** 3 brokers en 3 zonas, factor de replicación 3, topics particionados por `traveler_id` y una DLQ por topic.
 
-**Evento `TripUpdated`** (el contrato AsyncAPI completo se define en la Iteración 4):
-
-```json
-{
-  "eventId": "uuid",
-  "tripId": "uuid",
-  "travelerId": "uuid",
-  "version": 8,
-  "sourceTimestamp": "2026-11-02T14:03:10Z",
-  "trip": { "nombre": "...", "fechaInicio": "...", "fechaFin": "...", "reservas": [] }
-}
-```
-
-`version` permite descartar eventos viejos o duplicados y `sourceTimestamp` permite medir la frescura real.
-
 ---
 
 ## Step 6: Sketch de vistas y registro de decisiones
