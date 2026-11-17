@@ -103,3 +103,63 @@ Cada escenario se identifica como QA-1 a QA-11 y se prioriza en el [Utility Tree
 - **Entorno:** Operación normal, en un dispositivo con GPS.
 - **Respuesta:** La aplicación solicita el permiso, obtiene la ubicación y muestra la información en el contexto del viaje.
 - **Medida:** La ubicación se obtiene en 5 segundos o menos y se muestra en el mapa del itinerario con, a lo sumo, 2 interacciones del usuario.
+
+* * *
+
+## Ampliación 2ª entrega (Iteración 5)
+
+> **Nota:** los escenarios de esta sección corresponden al módulo elegido para la segunda entrega (Asistente Virtual - Chatbot). Son requerimientos nuevos que no se tuvieron en cuenta en las Iteraciones 1 a 4 y no modifican QA-1 a QA-11. Se priorizan en el [Utility Tree](https://github.com/lortellado/INGENIERIA-DE-SOFTWARE/wiki/Utility-Tree) y se tratan en la Iteración 5. El enunciado no fija valores numéricos para el asistente, por lo tanto las medidas marcadas como *supuesto* son suposiciones del grupo.
+
+### QA-12: Rendimiento (respuesta del asistente)
+
+- **Fuente:** Viajero.
+- **Estímulo:** Envía al asistente una consulta sobre el estado de su viaje.
+- **Artefacto:** Asistente virtual, incluyendo la consulta al viaje y al motor de lenguaje.
+- **Entorno:** Operación normal y pico de carga.
+- **Respuesta:** El asistente consulta el viaje del viajero y le responde con el estado actual.
+- **Medida:** La respuesta completa llega en 5 segundos o menos en el p95 de las consultas (supuesto).
+
+### QA-13: Seguridad (acceso a los datos del usuario)
+
+- **Fuente:** Un usuario malicioso, o un viajero que intenta ver datos ajenos.
+- **Estímulo:** Pide datos de un viaje que no es suyo, o incluye en su mensaje instrucciones para que el asistente ignore sus restricciones.
+- **Artefacto:** Asistente virtual y las APIs que invoca.
+- **Entorno:** Operación normal.
+- **Respuesta:** El sistema verifica la identidad y los permisos del usuario fuera del motor de lenguaje, deniega el acceso y registra el intento.
+- **Medida:** El 100 % de los pedidos sobre datos ajenos es rechazado, con 0 datos de otros usuarios expuestos.
+
+### QA-14: Seguridad (acciones con confirmación)
+
+- **Fuente:** Viajero, o un texto manipulado que simula un pedido del viajero.
+- **Estímulo:** Se pide modificar o reprogramar un viaje desde la conversación.
+- **Artefacto:** Asistente virtual y Trip Command.
+- **Entorno:** Operación normal.
+- **Respuesta:** El sistema presenta un resumen del cambio y lo aplica solo después de la confirmación explícita del viajero. Registra el pedido, la confirmación y el resultado.
+- **Medida:** El 100 % de los cambios se aplica con confirmación explícita previa, y el 100 % queda registrado en la auditoría.
+
+### QA-15: Disponibilidad (falla del motor de lenguaje)
+
+- **Fuente:** Interna (falla o lentitud del motor) o externa (caída del proveedor).
+- **Estímulo:** El motor de lenguaje deja de responder o supera el tiempo máximo.
+- **Artefacto:** Asistente virtual.
+- **Entorno:** Operación normal y pico de carga.
+- **Respuesta:** El asistente informa la falla y ofrece alternativas: derivar el caso a la agencia o usar el panel. El resto del sistema no se ve afectado.
+- **Medida:** La alternativa es visible en 5 segundos o menos (supuesto), y el panel mantiene su tiempo de respuesta de QA-2 sin degradación.
+
+### QA-16: Modificabilidad (motor de lenguaje y capacidades)
+
+- **Fuente:** Equipo de desarrollo.
+- **Estímulo:** Se cambia el proveedor del motor de lenguaje o se agrega una capacidad nueva al asistente.
+- **Artefacto:** Asistente virtual.
+- **Entorno:** Tiempo de desarrollo, con el sistema en producción.
+- **Respuesta:** El cambio se realiza detrás de una interfaz estable, se prueba y se despliega.
+- **Medida:** Se completa en 3 días o menos (supuesto), sin modificar Trip Query, Trip Command, API Gateway ni Agency Integration, y sin interrumpir el servicio.
+
+### QA-17: Escalabilidad (uso masivo del asistente)
+
+- **Fuente:** Los viajeros afectados por una disrupción masiva.
+- **Estímulo:** Muchos viajeros consultan al asistente a la vez.
+- **Artefacto:** Asistente virtual y su infraestructura.
+- **Entorno:** Pico de carga.
+- **Respuesta:** El asistente agrega capacidad y controla la carga sin afectar al panel de viajes.
+- **Medida:** Soporta 5 veces el uso normal del asistente (supuesto), y el panel mantiene una respuesta de 800 ms o menos.
