@@ -33,3 +33,23 @@ Temas que la arquitectura debe resolver aunque no estén pedidos como requerimie
 | **CRN-15** | Procesamiento de correos con formatos no reconocidos. | Iteración 4 | Pendiente |
 
 > **Nota:** Los identificadores CRN-8 y CRN-9 se usaron en borradores de la Iteración 1 y se descartaron al reorganizar los concerns. No se reutilizan para mantener la trazabilidad con el historial de la wiki.
+
+
+* * *
+
+## Ampliación 2ª entrega (Iteración 5)
+
+> **Nota:** esta sección corresponde al módulo elegido para la segunda entrega (Asistente Virtual - Chatbot). Son restricciones y preocupaciones nuevas que **no se tuvieron en cuenta en las Iteraciones 1 a 4** y no modifican CON-1 a CON-5 ni CRN-1 a CRN-15. Se tratan en la Iteración 5. Durante el diseño de esa iteración pueden surgir nuevas preocupaciones, que se agregan a esta sección con la numeración siguiente.
+
+### Restricciones (Constraints)
+
+| ID        | Restricción                                                                                          | Origen en el enunciado                                              |
+|-----------|------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------|
+| **CON-6** | El asistente delega a la agencia de viajes preferida únicamente los casos complejos.                 | Requerimientos Avanzados, Opción B (Asistente Virtual)              |
+
+### Preocupaciones Arquitectónicas (Concerns)
+
+| ID         | Concern                                                                                                                           | Surge en                           | Se resuelve en |
+|------------|-----------------------------------------------------------------------------------------------------------------------------------|------------------------------------|----------------|
+| **CRN-16** | Permitir que el asistente use las capacidades existentes (consultar y modificar viajes, abrir casos con la agencia) respetando los permisos del usuario y sin modificar los servicios existentes. | Análisis de la ampliación (2ª entrega) | Iteración 5    |
+| **CRN-17** | Proteger los datos personales de viaje que se envían al motor de lenguaje, que puede ser un servicio de un tercero.               | Análisis de la ampliación (2ª entrega) | Iteración 5    |
