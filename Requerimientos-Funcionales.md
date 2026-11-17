@@ -25,7 +25,7 @@ Los casos de uso surgen de los requerimientos funcionales del enunciado. Usamos 
 
 ## Ampliación 2ª entrega (Iteración 5)
 
-> **Nota:** los casos de uso de esta sección corresponden al módulo elegido para la segunda entrega (Asistente Virtual - Chatbot). Son requerimientos nuevos que no se tuvieron en cuenta en las Iteraciones 1 a 4. No modifican UC1 a UC9 ni su priorización, y se tratan en la Iteración 5.
+> **Nota:** los casos de uso de esta sección corresponden al módulo elegido para la segunda entrega (Asistente Virtual - Chatbot). Son requerimientos nuevos que no se tuvieron en cuenta en las Iteraciones 1 a 4. No modifican UC1 a UC9 ni su priorización, y se tratan en la [Iteración 5](https://github.com/lortellado/INGENIERIA-DE-SOFTWARE/wiki/Iteracion-5).
 
 | ID       | Caso de uso                                    | Actor principal              | Descripción breve                                                          | Prioridad | Iteración |
 |----------|------------------------------------------------|------------------------------|----------------------------------------------------------------------------|-----------|-----------|
