@@ -22,6 +22,18 @@ Los casos de uso surgen de los requerimientos funcionales del enunciado. Usamos 
 | **UC8** | Consultar analítica de viajes | Equipo de datos | Ejecutar consultas analíticas sobre tendencias, destinos y cancelaciones. | Baja | 1, 4 |
 | **UC9** | Sincronizar reservas con terceros | Sistema (aerolíneas, hoteles, rentadoras) | Obtener detalles, cambios y cancelaciones por APIs estándar. | **Alta** | 2, 3, 4 |
 
+
+## Ampliación 2ª entrega (Iteración 5)
+
+> **Nota:** los casos de uso de esta sección corresponden al módulo elegido para la segunda entrega (Asistente Virtual - Chatbot). Son requerimientos nuevos que no se tuvieron en cuenta en las Iteraciones 1 a 4. No modifican UC1 a UC9 ni su priorización, y se tratan en la Iteración 5.
+
+| ID       | Caso de uso                                    | Actor principal              | Descripción breve                                                          | Prioridad | Iteración |
+|----------|------------------------------------------------|------------------------------|----------------------------------------------------------------------------|-----------|-----------|
+| **UC10** | Consultar el estado de un viaje conversando    | Viajero                      | Preguntar al asistente por el estado de un viaje o una reserva.            | **Alta**  | 5         |
+| **UC11** | Reprogramar o modificar un viaje conversando   | Viajero                      | Pedir un cambio al asistente, que lo ejecuta solo tras la confirmación.    | **Alta**  | 5         |
+| **UC12** | Resolver un problema menor                     | Viajero                      | Recibir ayuda del asistente ante un problema simple (por ejemplo, una cancelación). | Media     | 5         |
+| **UC13** | Derivar un caso complejo a la agencia          | Viajero; agencia de viajes   | Pasar a la agencia preferida, con el contexto de la conversación, un caso que el asistente no puede resolver. | **Alta**  | 5         |
+
 ---
 
 ## Detalle de los casos de uso
@@ -124,3 +136,61 @@ Los casos de uso surgen de los requerimientos funcionales del enunciado. Usamos 
 * **Flujo alternativo:** El mensaje es inválido; el sistema lo rechaza y lo registra.
 * **Postcondición:** El viaje refleja el estado real de la reserva en menos de 5 minutos.
 * **Drivers relacionados:** QA-1, QA-8, CRN-3.
+
+
+## Ampliación 2ª entrega (Iteración 5)
+
+> **Nota:** los casos de uso de esta sección corresponden al módulo elegido para la segunda entrega (Asistente Virtual - Chatbot). Son requerimientos nuevos que no se tuvieron en cuenta en las Iteraciones 1 a 4. No modifican UC1 a UC9 ni su priorización, y se tratan en la Iteración 5.
+
+### UC10 — Consultar el estado de un viaje conversando
+
+- **Origen en el enunciado:** "Consultas de estado".
+- **Actor:** Viajero.
+- **Precondición:** El viajero inició sesión.
+- **Flujo principal:**
+  1. El viajero pregunta por el estado de un viaje o una reserva.
+  2. El asistente consulta el viaje con los permisos del viajero.
+  3. El asistente responde con el estado actual.
+- **Postcondición:** La respuesta se basa en datos reales del viaje.
+- **Drivers relacionados:** QA-12, QA-13, QA-15.
+
+### UC11 — Reprogramar o modificar un viaje conversando
+
+- **Origen en el enunciado:** "Reprogramaciones".
+- **Actor:** Viajero.
+- **Precondición:** El viajero inició sesión y es dueño del viaje.
+- **Flujo principal:**
+  1. El viajero pide un cambio sobre su viaje.
+  2. El asistente resume el cambio y pide confirmación.
+  3. El viajero confirma explícitamente.
+  4. El sistema aplica el cambio y lo registra.
+- **Flujo alternativo:** El viajero no confirma; no se ejecuta ningún cambio.
+- **Postcondición:** El itinerario refleja el cambio y queda auditado.
+- **Drivers relacionados:** QA-13, QA-14, CRN-16.
+
+### UC12 — Resolver un problema menor
+
+- **Origen en el enunciado:** "Problemas menores".
+- **Actor:** Viajero.
+- **Precondición:** El viajero inició sesión.
+- **Flujo principal:**
+  1. El viajero describe el problema.
+  2. El asistente consulta el estado del viaje y sugiere los pasos a seguir.
+  3. Si el problema queda resuelto, termina la conversación.
+- **Flujo alternativo:** El asistente no puede resolverlo y pasa a UC13.
+- **Postcondición:** El viajero recibe una solución o es derivado.
+- **Drivers relacionados:** QA-12, CON-6.
+
+### UC13 — Derivar un caso complejo a la agencia
+
+- **Origen en el enunciado:** "Delegando a la agencia de viajes preferida únicamente aquellos casos complejos".
+- **Actor:** Viajero; sistema externo: agencia de viajes preferida.
+- **Precondición:** El viajero tiene una agencia preferida configurada.
+- **Flujo principal:**
+  1. El asistente determina que el caso es complejo.
+  2. El asistente resume el contexto de la conversación.
+  3. El sistema abre un caso en la agencia con ese contexto.
+  4. El asistente informa al viajero y le muestra la respuesta de la agencia cuando llega.
+- **Postcondición:** El caso queda registrado y vinculado al viaje.
+- **Drivers relacionados:** QA-15, CON-6.
+
