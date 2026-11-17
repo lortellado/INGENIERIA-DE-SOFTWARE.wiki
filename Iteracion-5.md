@@ -66,3 +66,116 @@ Los casos de uso, los escenarios y las preocupaciones están definidos en las p�
 ### 4. Estado del Design Backlog
 
 El 100 % de los elementos de la tabla de drivers ingresa al *design backlog* en la columna **Not Yet Addressed**. El resto del backlog (UC1 a UC9, QA-1 a QA-11) conserva el estado que quedó al final de la Iteración 4 y no se vuelve a abordar.
+
+
+## Step 2: Iteration goal
+
+### 1. Definición del Goal
+
+- **Iteration Goal:** **Incorporar el asistente virtual como módulo nuevo (UC10 a UC13), reutilizando sin modificar las capacidades existentes, y satisfacer primero la seguridad (QA-13, QA-14, CRN-16) y la privacidad (CRN-17), después la disponibilidad y la escalabilidad (QA-15, QA-17) y por último el rendimiento y la modificabilidad (QA-12, QA-16).**
+
+---
+
+### 2. Fundamento Metodológico
+
+Siguiendo el principio *"let risk be your guide"*, se atacan primero los drivers de mayor riesgo. Acá el riesgo principal es la seguridad: el asistente actúa en nombre del usuario sobre datos personales y puede cambiar su itinerario. Un error en cómo se verifican los permisos o las confirmaciones es la decisión más costosa de revertir, y condiciona las demás.
+
+---
+
+### 3. Drivers Seleccionados para Guiar el Diseño
+
+| Driver | Tipo | Fuerza arquitectónica sobre el asistente |
+|---|---|---|
+| **QA-13** (acceso a datos del usuario) | QA (H, H) | Los permisos se verifican **fuera del motor de lenguaje**: el texto del usuario nunca puede decidir qué datos se muestran. |
+| **QA-14** (acciones con confirmación) | QA (H, M) | Un cambio solo se ejecuta tras una confirmación explícita del usuario, y queda auditado. |
+| **CRN-16** (usar capacidades existentes) | Concern | El asistente consume las interfaces de Trip Query, Trip Command y Agency Integration con los permisos del usuario, sin modificarlas. |
+| **CRN-17** (datos hacia el motor de lenguaje) | Concern | Hay que decidir qué datos de viaje salen del sistema hacia el motor y cuáles no. |
+| **QA-17** (escalabilidad del asistente) | QA (H, M) | Ante una disrupción masiva, el asistente debe escalar sin quitarle recursos al panel (QA-2). |
+| **QA-15** (falla del motor de lenguaje) | QA (M, M) | La caída del motor no puede afectar al panel ni dejar al usuario sin alternativa. |
+| **QA-12** (latencia del asistente) | QA (M, M) | La respuesta incluye una llamada a un motor que no controlamos del todo. |
+| **QA-16** (modificabilidad) | QA (M, M) | El motor de lenguaje debe poder cambiarse detrás de una interfaz estable. |
+| **UC10, UC11, UC13** | Funcionalidad primaria | Definen qué debe poder hacer el asistente: consultar, modificar con confirmación y derivar a la agencia. |
+| **CON-6** | Restricción | Solo los casos complejos se derivan a la agencia, así que hace falta un criterio para decidir cuándo escalar. |
+
+Restricciones vigentes que se respetan: **CON-1** (acceso web y móvil) y **CON-4** (operación multirregión).
+
+---
+
+### 4. Drivers Diferidos y Fuera de Alcance
+
+- **UC12** (problemas menores) es secundario y se resuelve combinando UC10 con reglas simples: se modela, pero no condiciona la estructura.
+- **Fuera de alcance de esta iteración:**
+  - Medir la calidad de las respuestas del asistente (por ejemplo, la tasa de resolución sin escalar).
+  - El costo por consulta del motor de lenguaje.
+  - Modificar reservas directamente en los sistemas de las aerolíneas (el asistente solo cambia el itinerario del usuario y, si hace falta, abre un caso con la agencia).
+
+
+## Step 3: Elementos a refinar
+
+### 1. Elemento Seleccionado
+
+- **Elemento a refinar:** el **Assistant Service**, un elemento **nuevo** que todavía no existe en la arquitectura. En esta iteración se lo trata como una caja negra que se descompone.
+- **Elementos existentes:** **no se refinan**. El asistente los consume a través de las interfaces ya definidas.
+
+---
+
+### 2. Tipo de Refinamiento
+
+- **Tipo:** **Descomposición** (*top-down*) del Assistant Service, más la **definición de su integración** con los elementos existentes.
+
+---
+
+### 3. Justificación Metodológica
+
+El Goal de la iteración es incorporar el asistente **sin modificar lo existente**. Eso fija el punto de partida: lo único que tiene que diseñarse desde cero es el Assistant Service y la forma en que se conecta con el resto.
+
+| Elemento | Estado | Qué se hace en esta iteración | Drivers |
+|---|---|---|---|
+| **Assistant Service** | Nuevo | Descomponerlo en sus responsabilidades internas | UC10 a UC13, QA-12 a QA-17 |
+| Integración con Trip Query, Trip Command y Agency Integration | Existentes | Definir cómo el asistente los invoca con los permisos del usuario, **sin cambiar sus interfaces** | CRN-16, QA-13 |
+| Integración con el **motor de lenguaje** | Externo, nuevo | Definir cómo se conecta y qué datos le llegan | CRN-17, QA-15, QA-16 |
+| Audit Log, API Gateway e Identity Provider | Existentes | Solo se consumen: auditoría de acciones, autenticación y exposición del asistente | QA-14, QA-13 |
+
+```mermaid
+flowchart LR
+    subgraph CLIENTS [" Clientes "]
+        WEB["Front-End Web"]
+        MOB["Front-End Móvil"]
+    end
+
+    subgraph PERIM [" Perímetro (existente) "]
+        GW["API Gateway"]
+        IDP["Identity Provider"]
+    end
+
+    ASSIST["<b>Assistant Service</b><br/>(nuevo)"]
+    LLM(["Motor de lenguaje<br/>(externo)"])
+
+    subgraph EXIST [" Servicios existentes (no se modifican) "]
+        QRY["Trip Query"]
+        CMD["Trip Command"]
+        AGY["Agency Integration"]
+        AUD[("Audit Log")]
+    end
+
+    WEB --> GW
+    MOB --> GW
+    GW -.-> IDP
+    GW --> ASSIST
+    ASSIST --> LLM
+    ASSIST --> QRY
+    ASSIST --> CMD
+    ASSIST --> AGY
+    ASSIST -.-> AUD
+
+    classDef nuevo fill:#E1F5EE,stroke:#1D9E75,stroke-width:2px,color:#085041
+    classDef igual fill:#F1EFE8,stroke:#888780,color:#444441
+    classDef ext fill:#F1EFE8,stroke:#5F5E5A,color:#2C2C2A,stroke-dasharray: 4 3
+    class ASSIST nuevo
+    class WEB,MOB,GW,IDP,QRY,CMD,AGY,AUD igual
+    class LLM ext
+```
+
+> En verde, el elemento que se descompone. En gris, los existentes, que no cambian. Con línea punteada, el motor externo. Las conexiones son preliminares: cómo se invocan los servicios existentes (directo o a través del API Gateway) se decide en el Step 4.
+
+La **topología de despliegue** de la Iteración 3 tampoco se modifica: el Assistant Service se despliega como los demás servicios (replicado en las tres zonas de cada región, ADR-008), y las decisiones sobre su escalado se toman en esta iteración.
