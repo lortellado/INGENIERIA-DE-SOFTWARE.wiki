@@ -36,3 +36,16 @@ Registro de todas las decisiones de arquitectura del sistema Trotamundos, en for
 | [ADR-030](ADRs-IT4#adr-030) | Escalado programado | 4 | Aceptado |
 
 Plantilla utilizada: [ADR-000](ADR-000-Plantilla).
+
+## Ampliación 2ª entrega (Iteración 5)
+
+> Los ADR-001 a ADR-030 no se modifican.
+
+| ADR | Título | Iteración | Estado |
+|---|---|---|---|
+| [ADR-031](ADRs-IT5#adr-031-llm-con-herramientas-cerradas-y-escalamiento-por-reglas) | LLM con herramientas cerradas y escalamiento por reglas | 5 | Aceptado |
+| [ADR-032](ADRs-IT5#adr-032-identidad-del-usuario-propagada-a-los-servicios-existentes) | Identidad del usuario propagada a los servicios existentes | 5 | Aceptado |
+| [ADR-033](ADRs-IT5#adr-033-confirmaci%C3%B3n-de-acciones-en-dos-pasos-controlada-por-el-sistema) | Confirmación de acciones en dos pasos controlada por el sistema | 5 | Aceptado |
+| [ADR-034](ADRs-IT5#adr-034-adaptador-del-motor-de-lenguaje-con-interfaz-estable-y-fallback) | Adaptador del motor de lenguaje, con interfaz estable y fallback | 5 | Aceptado |
+| [ADR-035](ADRs-IT5#adr-035-minimizaci%C3%B3n-de-datos-enviados-al-motor-de-lenguaje) | Minimización de datos enviados al motor de lenguaje | 5 | Aceptado |
+| [ADR-036](ADRs-IT5#adr-036-assistant-service-sin-estado-conversaci%C3%B3n-en-almac%C3%A9n-propio-y-escalado-independiente) | Assistant Service sin estado, conversación en almacén propio y escalado independiente | 5 | Aceptado |
