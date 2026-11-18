@@ -518,9 +518,9 @@ Los ADRs de esta iteración se registran en la página [ADRs IT5](https://github
 
 | ADR | Título | Decisiones del Step 4 |
 |---|---|---|
-| [ADR-031](https://github.com/lortellado/INGENIERIA-DE-SOFTWARE/wiki/ADRs-IT5#adr-031) | LLM con herramientas cerradas y escalamiento por reglas | D1, D2 |
-| [ADR-032](https://github.com/lortellado/INGENIERIA-DE-SOFTWARE/wiki/ADRs-IT5#adr-032) | Identidad del usuario propagada a los servicios existentes | D3 |
-| [ADR-033](https://github.com/lortellado/INGENIERIA-DE-SOFTWARE/wiki/ADRs-IT5#adr-033) | Confirmación de acciones en dos pasos controlada por el sistema | D4 |
-| [ADR-034](https://github.com/lortellado/INGENIERIA-DE-SOFTWARE/wiki/ADRs-IT5#adr-034) | Adaptador del motor de lenguaje, con interfaz estable y fallback | D5 |
-| [ADR-035](https://github.com/lortellado/INGENIERIA-DE-SOFTWARE/wiki/ADRs-IT5#adr-035) | Minimización de datos enviados al motor de lenguaje | D6 |
-| [ADR-036](https://github.com/lortellado/INGENIERIA-DE-SOFTWARE/wiki/ADRs-IT5#adr-036) | Assistant Service sin estado, conversación en almacén propio y escalado independiente | D7 |
+| [ADR-031](https://github.com/lortellado/INGENIERIA-DE-SOFTWARE/wiki/ADRs-IT5#adr-031-llm-con-herramientas-cerradas-y-escalamiento-por-reglas) | LLM con herramientas cerradas y escalamiento por reglas | D1, D2 |
+| [ADR-032](https://github.com/lortellado/INGENIERIA-DE-SOFTWARE/wiki/ADRs-IT5#adr-032-identidad-del-usuario-propagada-a-los-servicios-existentes) | Identidad del usuario propagada a los servicios existentes | D3 |
+| [ADR-033](https://github.com/lortellado/INGENIERIA-DE-SOFTWARE/wiki/ADRs-IT5#adr-033-confirmaci%C3%B3n-de-acciones-en-dos-pasos-controlada-por-el-sistema) | Confirmación de acciones en dos pasos controlada por el sistema | D4 |
+| [ADR-034](https://github.com/lortellado/INGENIERIA-DE-SOFTWARE/wiki/ADRs-IT5#adr-034-adaptador-del-motor-de-lenguaje-con-interfaz-estable-y-fallback) | Adaptador del motor de lenguaje, con interfaz estable y fallback | D5 |
+| [ADR-035](https://github.com/lortellado/INGENIERIA-DE-SOFTWARE/wiki/ADRs-IT5#adr-035-minimizaci%C3%B3n-de-datos-enviados-al-motor-de-lenguaje) | Minimización de datos enviados al motor de lenguaje | D6 |
+| [ADR-036](https://github.com/lortellado/INGENIERIA-DE-SOFTWARE/wiki/ADRs-IT5#adr-036-assistant-service-sin-estado-conversaci%C3%B3n-en-almac%C3%A9n-propio-y-escalado-independiente) | Assistant Service sin estado, conversación en almacén propio y escalado independiente | D7 |
