@@ -196,6 +196,7 @@ El asistente se integra como un servicio más de la arquitectura existente. Las 
 | D5 | **Adaptador del motor de lenguaje** con interfaz estable y fallback | *Use an intermediary*, *Tailor interface*, *Timeout*, *Degradation* | El asistente habla con el motor mediante una interfaz propia, con un adaptador por proveedor. Si el motor tarda o falla, un timeout y un corte de circuito activan el fallback: un mensaje con las alternativas. | QA-15, QA-16, QA-12 | 034 |
 | D6 | **Minimización de datos hacia el motor** | *Limit exposure* | Al motor solo viajan los datos del viaje estrictamente necesarios para la consulta, sin identificadores personales directos (nombre, email, documento). Además, el proveedor se elige con el criterio de que no retenga ni entrene con esos datos. | CRN-17, QA-13 | 035 |
 | D7 | **Assistant Service sin estado, con conversación en almacén propio y escalado independiente** | *Increase resources*, *Introduce concurrency*, *Manage event rate*, *Prioritize events* | La conversación se guarda en un almacén propio con vencimiento, particionado por `traveler_id` (como en ADR-019). El servicio tiene su propio autoescalado y su límite de pedidos por usuario, y ante falta de capacidad el panel tiene prioridad sobre el asistente. | QA-17, QA-12, QA-13 | 036 |
+| D8 | **Guías acotadas para problemas menores** | *Limit exposure* | Los pasos que sugiere el asistente ante un problema menor salen de un conjunto cerrado de guías mantenido por el equipo (por ejemplo: cancelación de vuelo, conexión perdida, reserva duplicada), que el sistema entrega al modelo como contexto. El modelo no inventa procedimientos. Si ninguna guía aplica, se deriva a la agencia (D2). | UC12, CRN-20, CON-6 | 031 |
 
 ### 2. Alternativas descartadas
 
@@ -213,6 +214,7 @@ El asistente se integra como un servicio más de la arquitectura existente. Las 
 | Enviar el viaje completo con datos personales (vs D6) | Expone al tercero más datos de los necesarios. |
 | Estado de la conversación en el cliente (vs D7) | El cliente puede alterar el historial e inyectar mensajes falsos: viola QA-13. |
 | Mismo despliegue y escalado que el panel (vs D7) | Una ráfaga de consultas al asistente le quita recursos al panel: viola QA-17. |
+| Que el modelo sugiera pasos con su propio conocimiento (vs D8) | Puede inventar procedimientos incorrectos, y no es verificable ni auditable. |
 
 ### 3. Costos asumidos
 
