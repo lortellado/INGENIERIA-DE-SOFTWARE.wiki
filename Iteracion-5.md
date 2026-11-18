@@ -524,3 +524,67 @@ Los ADRs de esta iteración se registran en la página [ADRs IT5](https://github
 | [ADR-034](https://github.com/lortellado/INGENIERIA-DE-SOFTWARE/wiki/ADRs-IT5#adr-034-adaptador-del-motor-de-lenguaje-con-interfaz-estable-y-fallback) | Adaptador del motor de lenguaje, con interfaz estable y fallback | D5 |
 | [ADR-035](https://github.com/lortellado/INGENIERIA-DE-SOFTWARE/wiki/ADRs-IT5#adr-035-minimizaci%C3%B3n-de-datos-enviados-al-motor-de-lenguaje) | Minimización de datos enviados al motor de lenguaje | D6 |
 | [ADR-036](https://github.com/lortellado/INGENIERIA-DE-SOFTWARE/wiki/ADRs-IT5#adr-036-assistant-service-sin-estado-conversaci%C3%B3n-en-almac%C3%A9n-propio-y-escalado-independiente) | Assistant Service sin estado, conversación en almacén propio y escalado independiente | D7 |
+
+## Step 7: Análisis y Design Kanban
+
+### 1. Revisión del Objetivo
+
+- **¿Se cumplió el Iteration Goal?** **Sí, a nivel de diseño.** El asistente quedó incorporado como un módulo nuevo (Assistant Service) que reutiliza Trip Query, Trip Command y Agency Integration sin cambiar sus interfaces, y se resolvió primero la seguridad (QA-13, QA-14, CRN-16), después la privacidad, la disponibilidad y la escalabilidad, y por último el rendimiento y la modificabilidad.
+- **¿Se respetó la restricción de no modificar lo anterior?** Sí. Las Iteraciones 1 a 4 y los ADR-001 a ADR-030 no se editaron. Lo nuevo se extiende con ADR-031 a ADR-036.
+- **¿Se verificaron las medidas numéricas?** **No todavía.** Los valores de QA-12 a QA-17 son supuestos del grupo (5 s, 3 días-persona, 5×, 5 minutos de vencimiento de una confirmación, 24 horas de retención de la conversación) y se validan con el prototipo.
+
+---
+
+### 2. Análisis por driver
+
+| Driver | Cómo se cumple la medida | Qué falta validar |
+|---|---|---|
+| **QA-13** (100 % de pedidos ajenos rechazados) | Herramientas cerradas (ADR-031), identidad tomada del token y de la sesión (ADR-032) y llamadas a través del Gateway | Que Trip Command verifique el dueño del viaje a partir del token (supuesto del Step 5, CRN-19) |
+| **QA-14** (100 % con confirmación y auditados) | El modelo solo propone. Confirma el usuario con una acción explícita, con token de un solo uso (ADR-033) | Pruebas de confirmación ajena, repetida y vencida |
+| **QA-15** (alternativas en ≤ 5 s) | Timeout, corte de circuito y fallback (ADR-034). El panel no participa del flujo | El valor real del timeout |
+| **QA-16** (≤ 3 días-persona) | Language Model Port y un adaptador por proveedor (ADR-034) | Cambiar de proveedor en el prototipo, como prueba |
+| **QA-17** (5× sin degradar el panel) | Servicio sin estado, almacén propio, autoescalado independiente y prioridad del panel (ADR-036) | Prueba de carga con el prototipo |
+| **QA-12** (p95 ≤ 5 s) | Datos mínimos al motor, servicio sin estado y timeout | **La latencia real depende del proveedor de lenguaje**: no se puede garantizar solo con diseño |
+| **CRN-16 / CRN-17** | ADR-032 y ADR-035 | Verificar las interfaces existentes (CRN-19) y las condiciones de retención del proveedor |
+| **UC10, UC11, UC13, CON-6** | Herramientas, Action Confirmation Manager y Escalation Policy | Probarlos con el prototipo |
+| **UC12** | Combina UC10 con las reglas de escalamiento | **No se definió de dónde saca el asistente los pasos a sugerir** (CRN-21) |
+
+---
+
+### 3. Riesgos y costos que dejó la iteración
+
+| Riesgo | Origen | Se aborda en |
+|---|---|---|
+| El texto de reservas, correos y proveedores puede intentar manipular al modelo | CRN-18 | Se mitiga con ADR-031 y ADR-033. Pruebas en el prototipo |
+| Si Trip Command no verifica el dueño del viaje, el asistente tiene que hacerlo | ADR-032 | CRN-19 |
+| El historial de conversaciones guarda datos personales | ADR-036 | Retención corta (24 horas, supuesto) |
+| La latencia y la calidad dependen de un tercero | ADR-034, ADR-035 | CRN-20 |
+| El texto libre del usuario puede contener datos personales y llega igual al proveedor | ADR-035 | Verificar las condiciones del proveedor |
+
+---
+
+### 4. Design Kanban
+
+| Not Yet Addressed | Partially Addressed | Completely Addressed (a nivel de diseño) |
+|---|---|---|
+| **CRN-19** (Compatibilidad con las interfaces existentes) | **QA-12** (latencia: depende del proveedor)<br>**UC12** (falta la fuente de los pasos a sugerir)<br>**CRN-18** (mitigado, no eliminado) | **UC10**, **UC11**, **UC13**<br>**QA-13**, **QA-14**, **QA-15**, **QA-16**, **QA-17**<br>**CRN-16**, **CRN-17**<br>**CON-6** |
+
+> "Completamente abordado" significa que el diseño cubre el escenario con decisiones registradas. No significa que las medidas se hayan verificado: eso queda para el prototipo.
+
+El resto del backlog (UC1 a UC9, QA-1 a QA-11, CON-1 a CON-5, CRN-1 a CRN-15) conserva el estado que tenía al final de la Iteración 4.
+
+---
+
+### 5. Nuevas Preocupaciones Arquitectónicas Generadas (New Concerns)
+
+Además de CRN-18 y CRN-19 (Step 5):
+
+- **CRN-20 (Calidad de las respuestas y costo del motor):** medir qué tan bien resuelve el asistente los casos sin derivar (por ejemplo, la tasa de resolución) y cuánto cuesta cada consulta. Se dejó fuera de alcance en el Step 2.
+- **CRN-21 (Fuente de los pasos a sugerir en UC12):** definir de dónde obtiene el asistente las indicaciones para problemas menores (por ejemplo, un conjunto acotado de guías), en lugar de depender solo de lo que "sabe" el modelo.
+
+---
+
+### 6. Próximos pasos
+
+- **Prototipo:** un camino vertical simple pero funcional, con el motor de lenguaje reemplazable por un simulador para poder probarlo sin depender de un tercero. Debería mostrar: consultar un viaje (UC10), proponer y confirmar un cambio (UC11), la derivación a la agencia (UC13) y el fallback ante la falla del motor (QA-15).
+- **Contratos:** agregar las operaciones del asistente (`/v1/asistente/...`) a la especificación OpenAPI, de acuerdo con el enfoque spec-first del ADR-026.
