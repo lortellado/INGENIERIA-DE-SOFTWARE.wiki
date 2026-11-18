@@ -53,4 +53,4 @@ Escenarios (H, M), que se abordan a continuación:
 
 Escenarios (M, M), que se abordan al final de la iteración: **QA-12**, **QA-15** y **QA-16**.
 
-Las preocupaciones arquitectónicas de esta ampliación (CRN-16 y CRN-17) y la restricción CON-6 se registran en [Restricciones y Concerns](https://github.com/lortellado/INGENIERIA-DE-SOFTWARE/wiki/Restricciones-y-Concerns).
+Las preocupaciones arquitectónicas de esta ampliación (CRN-16 a CRN-20) y la restricción CON-6 se registran en [Restricciones y Concerns](https://github.com/lortellado/INGENIERIA-DE-SOFTWARE/wiki/Restricciones-y-Concerns).
