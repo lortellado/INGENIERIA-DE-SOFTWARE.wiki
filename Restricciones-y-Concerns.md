@@ -53,3 +53,7 @@ Temas que la arquitectura debe resolver aunque no estén pedidos como requerimie
 |------------|-----------------------------------------------------------------------------------------------------------------------------------|------------------------------------|----------------|
 | **CRN-16** | Permitir que el asistente use las capacidades existentes (consultar y modificar viajes, abrir casos con la agencia) respetando los permisos del usuario y sin modificar los servicios existentes. | Análisis de la ampliación (2ª entrega) | Iteración 5    |
 | **CRN-17** | Proteger los datos personales de viaje que se envían al motor de lenguaje, que puede ser un servicio de un tercero.               | Análisis de la ampliación (2ª entrega) | Iteración 5    |
+| **CRN-18** | Contenido no confiable en los datos del viaje: los textos de reservas, correos y proveedores podrían intentar manipular al modelo. | Iteración 5 (Step 5) | Iteración 5 (mitigado) |
+| **CRN-19** | Compatibilidad con las interfaces existentes: verificar los supuestos sobre Trip Command, Audit Log y Agency Integration. | Iteración 5 (Step 5) | Prototipo |
+| **CRN-20** | Calidad de las respuestas y costo por consulta del motor de lenguaje. | Iteración 5 (Step 7) | Pendiente |
+| **CRN-21** | Fuente de los pasos a sugerir en la resolución de problemas menores (UC12). | Iteración 5 (Step 7) | Pendiente |
