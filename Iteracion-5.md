@@ -243,6 +243,7 @@ En este paso se descompone el **Assistant Service** en componentes con responsab
 | **Data Minimizer** | Prepara lo que se envía al motor: solo los datos de viaje necesarios, sin identificadores personales directos. | D6 |
 | **Conversation Store** | Guarda el historial de cada conversación y las acciones pendientes, con vencimiento, particionado por `traveler_id`. Instancia propia, separada de la caché de Trip Query. | D7 |
 | **Audit Publisher** | Registra pedidos, confirmaciones y resultados en el Audit Log existente. | D4 |
+| **Guide Catalog** | Conjunto cerrado de guías de ayuda para problemas menores. El Conversation Manager elige la guía que corresponde al tema y la entrega al motor como contexto. Si ninguna aplica, activa la derivación. | D8 |
 
 #### Elementos existentes que se usan (sin cambios de diseño)
 
@@ -350,6 +351,7 @@ La iteración se apoya en tres comportamientos de elementos ya diseñados. Si al
 | QA-12 | Datos mínimos al motor, timeout y servicio sin estado |
 | QA-16 | Language Model Port y un adaptador por proveedor |
 | UC10, UC11, UC13, CON-6 | Herramientas, Action Confirmation Manager y Escalation Policy |
+| UC12, CRN-20 | Guide Catalog, Conversation Manager y Escalation Policy |
 
 
 ## Step 6: Sketch de vistas y registro de decisiones
@@ -549,7 +551,7 @@ Los ADRs de esta iteración se registran en la página [ADRs IT5](https://github
 | **QA-12** (p95 ≤ 5 s) | Datos mínimos al motor, servicio sin estado y timeout | **La latencia real depende del proveedor de lenguaje**: no se puede garantizar solo con diseño |
 | **CRN-16 / CRN-17** | ADR-032 y ADR-035 | Verificar las interfaces existentes (CRN-19) y las condiciones de retención del proveedor |
 | **UC10, UC11, UC13, CON-6** | Herramientas, Action Confirmation Manager y Escalation Policy | Probarlos con el prototipo |
-| **UC12** | Combina UC10 con las reglas de escalamiento | **No se definió de dónde saca el asistente los pasos a sugerir** (CRN-21) |
+| **UC12** | Guías acotadas (D8) y reglas de escalamiento (ADR-031) | Redactar las guías del prototipo |
 
 ---
 
@@ -560,7 +562,6 @@ Los ADRs de esta iteración se registran en la página [ADRs IT5](https://github
 | El texto de reservas, correos y proveedores puede intentar manipular al modelo | CRN-18 | Se mitiga con ADR-031 y ADR-033. Pruebas en el prototipo |
 | Si Trip Command no verifica el dueño del viaje, el asistente tiene que hacerlo | ADR-032 | CRN-19 |
 | El historial de conversaciones guarda datos personales | ADR-036 | Retención corta (24 horas, supuesto) |
-| La latencia y la calidad dependen de un tercero | ADR-034, ADR-035 | CRN-20 |
 | El texto libre del usuario puede contener datos personales y llega igual al proveedor | ADR-035 | Verificar las condiciones del proveedor |
 
 ---
@@ -569,7 +570,7 @@ Los ADRs de esta iteración se registran en la página [ADRs IT5](https://github
 
 | Not Yet Addressed | Partially Addressed | Completely Addressed (a nivel de diseño) |
 |---|---|---|
-| **CRN-19** (Compatibilidad con las interfaces existentes) | **QA-12** (latencia: depende del proveedor)<br>**UC12** (falta la fuente de los pasos a sugerir)<br>**CRN-18** (mitigado, no eliminado) | **UC10**, **UC11**, **UC13**<br>**QA-13**, **QA-14**, **QA-15**, **QA-16**, **QA-17**<br>**CRN-16**, **CRN-17**<br>**CON-6** |
+| **CRN-19** (a validar con el prototipo) | **QA-12** (la latencia depende del proveedor)<br>**CRN-18** (mitigado, no eliminado) | **UC10** a **UC13**<br>**QA-13** a **QA-17**<br>**CRN-16**, **CRN-17**, **CRN-20**<br>**CON-6** |
 
 > "Completamente abordado" significa que el diseño cubre el escenario con decisiones registradas. No significa que las medidas se hayan verificado: eso queda para el prototipo.
 
@@ -581,9 +582,9 @@ El resto del backlog (UC1 a UC9, QA-1 a QA-11, CON-1 a CON-5, CRN-1 a CRN-15) co
 
 Además de CRN-18 y CRN-19 (Step 5):
 
-- **CRN-20 (Calidad de las respuestas y costo del motor):** medir qué tan bien resuelve el asistente los casos sin derivar (por ejemplo, la tasa de resolución) y cuánto cuesta cada consulta. Se dejó fuera de alcance en el Step 2.
-- **CRN-21 (Fuente de los pasos a sugerir en UC12):** definir de dónde obtiene el asistente las indicaciones para problemas menores (por ejemplo, un conjunto acotado de guías), en lugar de depender solo de lo que "sabe" el modelo.
+- **CRN-20 (Fuente de los pasos a sugerir en UC12):** el asistente no debe depender solo de lo que "sabe" el modelo. Se resuelve en esta iteración con guías acotadas (D8, ADR-031).
 
+Quedan **fuera de alcance**, como se indicó en el Step 2, la medición de la calidad de las respuestas y el costo por consulta del motor de lenguaje. Si se retoman, se registran como una preocupación nueva (CRN-21 en adelante).
 ---
 
 ### 6. Próximos pasos
