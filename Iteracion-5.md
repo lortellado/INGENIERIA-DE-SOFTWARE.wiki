@@ -221,3 +221,130 @@ El asistente se integra como un servicio más de la arquitectura existente. Las 
 - Se agrega un componente (almacén de conversaciones) que guarda datos personales, por lo que su retención debe ser corta.
 - Las respuestas del modelo siguen siendo no determinísticas. Se mitiga limitando lo que puede *hacer*, no garantizando lo que *dice*.
 - Dependemos de un proveedor externo; se mitiga con el adaptador y el fallback.
+
+## Step 5: Instanciación
+
+En este paso se descompone el **Assistant Service** en componentes con responsabilidades concretas y se definen sus interfaces con los elementos existentes, que **no se modifican**.
+
+### 1. Componentes y responsabilidades
+
+#### Dentro del Assistant Service (nuevos)
+
+| Componente | Responsabilidad | Decisión |
+|---|---|---|
+| **Conversation API** | Recibe los mensajes del viajero y las confirmaciones. Toma la identidad del usuario del token validado por el API Gateway y aplica el límite de pedidos por usuario. | D3, D7 |
+| **Conversation Manager** | Orquesta cada turno: arma el contexto, llama al motor de lenguaje, interpreta si el modelo pide una herramienta y devuelve la respuesta. | D1 |
+| **Tool Executor** | Ejecuta las herramientas del conjunto cerrado. Valida los parámetros contra un esquema y **agrega la identidad del usuario desde la sesión**, nunca desde el texto del modelo. Invoca a los servicios existentes con el token del usuario. | D1, D3 |
+| **Action Confirmation Manager** | Guarda los cambios propuestos como "acciones pendientes", genera el resumen, emite el token de confirmación (un solo uso, atado al contenido y con vencimiento) y ejecuta el cambio solo cuando llega la confirmación. | D4 |
+| **Escalation Policy** | Aplica las reglas que deciden cuándo derivar a la agencia, arma el resumen de la conversación y solicita la apertura del caso. | D2 |
+| **Language Model Port y adaptadores** | Interfaz estable hacia el motor de lenguaje, con un adaptador por proveedor. Aplica timeout y corte de circuito, y activa el fallback. | D5 |
+| **Data Minimizer** | Prepara lo que se envía al motor: solo los datos de viaje necesarios, sin identificadores personales directos. | D6 |
+| **Conversation Store** | Guarda el historial de cada conversación y las acciones pendientes, con vencimiento, particionado por `traveler_id`. Instancia propia, separada de la caché de Trip Query. | D7 |
+| **Audit Publisher** | Registra pedidos, confirmaciones y resultados en el Audit Log existente. | D4 |
+
+#### Elementos existentes que se usan (sin cambios de diseño)
+
+| Elemento | Qué se necesita |
+|---|---|
+| **API Gateway** | Una ruta nueva hacia el Assistant Service (configuración, no cambio de diseño). |
+| **Trip Query, Trip Command, Agency Integration** | Se invocan por sus interfaces actuales, a través del Gateway y con el token del usuario. |
+| **Audit Log** | Recibe los registros del asistente. |
+| **Front-End Web y Móvil** | Se agrega una pantalla de chat y un botón de confirmación. Es funcionalidad nueva del cliente y no altera lo anterior. |
+| **Motor de lenguaje** | Servicio externo, elegido con el criterio de D6. |
+
+La topología de despliegue **no cambia**: el Assistant Service se despliega como los demás servicios (replicado en las tres zonas, ADR-008), con su propio autoescalado (D7). El Conversation Store se despliega replicado en las tres zonas, con vencimiento de 24 horas (supuesto del grupo).
+
+---
+
+### 2. Herramientas del asistente (conjunto cerrado)
+
+| Herramienta | Qué hace | Quién la ejecuta | Confirmación |
+|---|---|---|---|
+| `consultar_viajes` | Lista los viajes del usuario | Trip Query | No |
+| `consultar_viaje(viajeId)` | Devuelve el detalle de un viaje | Trip Query | No |
+| `proponer_cambio(viajeId, cambio)` | **No modifica nada**: crea una acción pendiente con su resumen | Action Confirmation Manager | La ejecución posterior sí la requiere |
+| `solicitar_derivacion(motivo)` | Pide a la Escalation Policy evaluar la derivación a la agencia | Escalation Policy | No (se informa al usuario) |
+
+Ninguna herramienta recibe el identificador del usuario como parámetro: sale siempre de la sesión.
+
+---
+
+### 3. Interfaces
+
+#### Cliente → API Gateway → Assistant Service (REST, preliminar)
+
+| Operación | Descripción | Respuestas |
+|---|---|---|
+| `POST /v1/asistente/mensajes` | Envía un mensaje. Respuesta: texto del asistente y, si corresponde, una acción pendiente (`accionId`, resumen, vencimiento) | 200, 401, 403, 429, 503 (con alternativas de fallback) |
+| `POST /v1/asistente/acciones/{accionId}/confirmar` | Confirma una acción pendiente. Solo la acepta si el token pertenece al usuario autenticado y no venció | 200, 403, 404, 410 (vencida) |
+| `POST /v1/asistente/acciones/{accionId}/cancelar` | Descarta la acción pendiente | 204, 404 |
+
+#### Assistant Service → motor de lenguaje (puerto)
+
+| Aspecto | Definición |
+|---|---|
+| Operación | `generar(contexto, herramientasDisponibles)` |
+| Resultado | Un texto de respuesta, o una solicitud de herramienta con sus parámetros |
+| Condiciones | Tiempo máximo de espera; ante falla o demora, se activa el fallback (D5) |
+| Estabilidad | La interfaz es propia del sistema: cambiar de proveedor solo implica un adaptador nuevo |
+
+#### Assistant Service → servicios existentes
+
+| Herramienta | Interfaz existente que usa | Definida en |
+|---|---|---|
+| `consultar_viajes` | `GET /v1/viajeros/me/viajes` | Iteración 4 |
+| `consultar_viaje` | `GET /v1/viajes/{id}` | Iteración 2 y ADR-025 |
+| Ejecución de un cambio confirmado | Interfaz de gestión manual de reservas de Trip Command | Iteración 4 (UC3) |
+| Derivación a la agencia | Interfaz de "abrir un caso con la agencia" | Iteración 4 (UC6, ADR-027) |
+
+Todas se invocan a través del API Gateway, con el token del usuario.
+
+---
+
+### 4. Flujo de UC11 con estos elementos
+
+1. El viajero escribe "cambiá mi hotel a las fechas X" y el cliente envía el mensaje.
+2. El Conversation API toma la identidad del token y el Conversation Manager arma el contexto.
+3. El Data Minimizer prepara los datos y se llama al motor de lenguaje, que pide la herramienta `proponer_cambio`.
+4. El Tool Executor valida los parámetros y el Action Confirmation Manager guarda la acción pendiente con su resumen.
+5. El asistente muestra el resumen y un botón de confirmación.
+6. El viajero confirma con el botón: el cliente llama a `.../confirmar`.
+7. El sistema verifica que el token pertenece al usuario y que no venció, y ejecuta el cambio en Trip Command con el token del usuario.
+8. El Audit Publisher registra el pedido, la confirmación y el resultado.
+
+Si el viajero no confirma, la acción vence y no se ejecuta nada.
+
+---
+
+### 5. Supuestos a validar sobre lo existente
+
+La iteración se apoya en tres comportamientos de elementos ya diseñados. Si alguno no se cumple, **no se modifica lo anterior**: se registra como preocupación nueva y se resuelve con un ADR nuevo.
+
+| Supuesto | Si no se cumple |
+|---|---|
+| Trip Command verifica que el viaje pertenezca al usuario a partir del token que reenvía el Gateway | Se agrega la verificación en el asistente y se registra un ADR que extiende el diseño |
+| El Audit Log admite registros escritos por el asistente | El asistente guarda su propio registro de auditoría inmutable |
+| Agency Integration acepta un texto de contexto además de los datos del viaje | El resumen se incluye en la descripción del caso |
+
+---
+
+### 6. Nuevas Preocupaciones Arquitectónicas Detectadas (New Concerns)
+
+- **CRN-18 (Contenido no confiable en los datos del viaje):** los datos de las reservas provienen de correos y de proveedores externos, y podrían incluir texto pensado para manipular al modelo ("inyección indirecta"). Se mitiga porque el conjunto de herramientas es cerrado y los cambios requieren confirmación (D1, D4), pero hay que tratar esos textos como datos y no como instrucciones.
+- **CRN-19 (Compatibilidad con las interfaces existentes):** verificar los tres supuestos de la sección 5 contra el diseño y, más adelante, contra los contratos del prototipo.
+
+---
+
+### 7. Trazabilidad con los drivers de la iteración
+
+| Driver | Cómo lo cubren los componentes |
+|---|---|
+| QA-13 | Identidad desde la sesión (Tool Executor), herramientas cerradas, llamadas con el token del usuario a través del Gateway |
+| QA-14 | Action Confirmation Manager con token de un solo uso y Audit Publisher |
+| CRN-16 | Tool Executor y las interfaces existentes, sin cambios |
+| CRN-17 | Data Minimizer y la elección del proveedor |
+| QA-17 | Assistant Service sin estado, Conversation Store particionado, autoescalado propio, límite por usuario |
+| QA-15 | Language Model Port con timeout, corte de circuito y fallback |
+| QA-12 | Datos mínimos al motor, timeout y servicio sin estado |
+| QA-16 | Language Model Port y un adaptador por proveedor |
+| UC10, UC11, UC13, CON-6 | Herramientas, Action Confirmation Manager y Escalation Policy |
