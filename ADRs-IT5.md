@@ -15,6 +15,7 @@ El asistente tiene que entender consultas en lenguaje libre (UC10 a UC12) y, al 
 - **QA-13:** Acceso solo a los datos del usuario autenticado.
 - **CON-6:** Solo los casos complejos se derivan a la agencia.
 - **UC13:** Derivar un caso a la agencia con el contexto.
+- **UC12 y CRN-20:** Sugerir pasos ante problemas menores sin inventar procedimientos.
 
 ## Opciones consideradas
 
@@ -24,7 +25,7 @@ El asistente tiene que entender consultas en lenguaje libre (UC10 a UC12) y, al 
 
 ## Decisión
 
-Opción elegida: **"Opción 3: LLM con herramientas cerradas y escalamiento por reglas"**, porque el modelo entiende el lenguaje pero solo puede pedir cuatro operaciones: `consultar_viajes`, `consultar_viaje`, `proponer_cambio` y `solicitar_derivacion`. La derivación la decide el sistema, y no el modelo, cuando se cumple alguna de estas reglas: el pedido está fuera de las capacidades del asistente, hubo intentos fallidos repetidos (dos seguidos, *supuesto*), el usuario pide hablar con una persona, o el cambio involucra reservas de terceros.
+Opción elegida: **"Opción 3: LLM con herramientas cerradas y escalamiento por reglas"**, porque el modelo entiende el lenguaje pero solo puede pedir cuatro operaciones: `consultar_viajes`, `consultar_viaje`, `proponer_cambio` y `solicitar_derivacion`. La derivación la decide el sistema, y no el modelo, cuando se cumple alguna de estas reglas: el pedido está fuera de las capacidades del asistente, hubo intentos fallidos repetidos (dos seguidos, *supuesto*), el usuario pide hablar con una persona, o el cambio involucra reservas de terceros. Para los problemas menores (UC12), el asistente solo sugiere pasos tomados de un conjunto cerrado de guías mantenido por el equipo y entregadas al modelo como contexto. Si ninguna guía aplica, se deriva.
 
 ### Consecuencias
 
@@ -36,6 +37,7 @@ Opción elegida: **"Opción 3: LLM con herramientas cerradas y escalamiento por 
   
   - El asistente es menos flexible que un modelo sin restricciones.
   - Las respuestas del modelo siguen siendo no determinísticas: se limita lo que puede *hacer*, no lo que *dice*.
+  - Hay que redactar y mantener las guías.
 
 ## Pros y contras de las opciones
 
