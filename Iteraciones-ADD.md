@@ -30,3 +30,25 @@ Aplicamos ADD siguiendo el roadmap de Cervantes y Kazman para sistemas *greenfie
 
 * **Prototipo:** implementar el camino vertical a partir de los contratos `openapi.yaml` y `asyncapi.yaml` definidos en la Iteración 4.
 * **Segunda entrega:** nueva iteración ADD para el módulo avanzado (Sistema de Recomendación o Asistente Virtual).
+
+
+* * *
+
+## Ampliación 2ª entrega
+
+> **Nota:** esta sección corresponde al módulo avanzado de la segunda entrega (Opción B: Asistente Virtual). No modifica la tabla de las Iteraciones 1 a 4 ni su Design Kanban.
+
+| Iteración | Objetivo | Drivers principales | Elementos refinados | ADRs | Estado |
+|---|---|---|---|---|---|
+| [5](Iteracion-5) | Incorporar el asistente virtual reutilizando, sin modificar, las capacidades existentes | UC10 a UC13, QA-12 a QA-17, CON-6, CRN-16, CRN-17 | Assistant Service (nuevo) y su integración con los servicios existentes | [031 a 036](ADRs-IT5) | Completa (a nivel de diseño) |
+
+### Design Kanban de la ampliación
+
+| Driver | Antes de It5 | Tras It5 |
+|---|---|---|
+| UC10, UC11, UC12, UC13 | No abordado | **Completo** |
+| QA-13, QA-14, QA-15, QA-16, QA-17 | No abordado | **Completo** |
+| QA-12 Latencia del asistente | No abordado | Parcial (depende del proveedor) |
+| CRN-16, CRN-17, CRN-20 | No abordado | **Completo** |
+| CRN-18 Contenido no confiable | No abordado | Parcial (mitigado) |
+| CRN-19 Compatibilidad con interfaces existentes | No abordado | No abordado (a validar con el prototipo) |
