@@ -179,7 +179,7 @@ Los casos de uso surgen de los requerimientos funcionales del enunciado. Usamos 
   3. Si el problema queda resuelto, termina la conversación.
 - **Flujo alternativo:** El asistente no puede resolverlo y pasa a UC13.
 - **Postcondición:** El viajero recibe una solución o es derivado.
-- **Drivers relacionados:** QA-12, CON-6.
+- **Drivers relacionados:** QA-12, CON-6, CRN-20.
 
 ### UC13 — Derivar un caso complejo a la agencia
 
