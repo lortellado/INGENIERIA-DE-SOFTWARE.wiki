@@ -103,7 +103,7 @@ Restricciones vigentes que se respetan: **CON-1** (acceso web y móvil) y **CON-
 
 ### 4. Drivers Diferidos y Fuera de Alcance
 
-- **UC12** (problemas menores) es secundario y se resuelve combinando UC10 con reglas simples: se modela, pero no condiciona la estructura.
+- **UC12** (problemas menores) es secundario: se resuelve con guías acotadas (D8) y las reglas de escalamiento (D2), y agrega un único componente (Guide Catalog).
 - **Fuera de alcance de esta iteración:**
   - Medir la calidad de las respuestas del asistente (por ejemplo, la tasa de resolución sin escalar).
   - El costo por consulta del motor de lenguaje.
@@ -189,7 +189,7 @@ El asistente se integra como un servicio más de la arquitectura existente. Las 
 
 | # | Decisión | Táctica / Patrón | Por qué | Drivers | ADR |
 |---|---|---|---|---|---|
-| D1 | El asistente usa un LLM con un **conjunto cerrado de herramientas** | *Limit exposure* | El modelo solo puede invocar tres operaciones: consultar un viaje, proponer un cambio y derivar a la agencia. No accede a datos ni APIs por su cuenta. | UC10, UC11, UC12, QA-13 | 031 |
+| D1 | El asistente usa un LLM con un **conjunto cerrado de herramientas** | *Limit exposure* | El modelo solo puede invocar cuatro operaciones: listar viajes, consultar el detalle de un viaje, proponer un cambio y solicitar la derivación. | UC10, UC11, UC12, QA-13 | 031 |
 | D2 | **Política de escalamiento por reglas** | Regla determinística | El sistema, y no el modelo, decide cuándo derivar a la agencia: pedido fuera de las capacidades del asistente, intentos fallidos repetidos, pedido explícito de un humano, o cambio que involucra reservas de terceros. | CON-6, UC13 | 031 |
 | D3 | **Identidad del usuario propagada** | *Authenticate actors*, *Authorize actors*, *Limit access* | El asistente invoca Trip Query, Trip Command y Agency Integration **a través del API Gateway, con el token (JWT) del usuario**. El usuario y el viaje se toman del token y de la sesión, nunca del texto que genera el modelo. | QA-13, CRN-16 | 032 |
 | D4 | **Confirmación en dos pasos controlada por el sistema** | *Authorize actors*, *Maintain audit trail*, *Inform actors* | El modelo solo **propone** el cambio. El sistema lo valida, genera el resumen y emite un token de confirmación de un solo uso, atado al contenido y con vencimiento. El cambio se aplica solo si el usuario lo confirma con una acción explícita en la interfaz. Se registran el pedido, la confirmación y el resultado. | QA-14, QA-13 | 033 |
@@ -235,7 +235,7 @@ En este paso se descompone el **Assistant Service** en componentes con responsab
 | Componente | Responsabilidad | Decisión |
 |---|---|---|
 | **Conversation API** | Recibe los mensajes del viajero y las confirmaciones. Toma la identidad del usuario del token validado por el API Gateway y aplica el límite de pedidos por usuario. | D3, D7 |
-| **Conversation Manager** | Orquesta cada turno: arma el contexto, llama al motor de lenguaje, interpreta si el modelo pide una herramienta y devuelve la respuesta. | D1 |
+| **Conversation Manager** | Orquesta cada turno: arma el contexto, llama al motor de lenguaje, interpreta si el modelo pide una herramienta y devuelve la respuesta. | D1, D8 |
 | **Tool Executor** | Ejecuta las herramientas del conjunto cerrado. Valida los parámetros contra un esquema y **agrega la identidad del usuario desde la sesión**, nunca desde el texto del modelo. Invoca a los servicios existentes con el token del usuario. | D1, D3 |
 | **Action Confirmation Manager** | Guarda los cambios propuestos como "acciones pendientes", genera el resumen, emite el token de confirmación (un solo uso, atado al contenido y con vencimiento) y ejecuta el cambio solo cuando llega la confirmación. | D4 |
 | **Escalation Policy** | Aplica las reglas que deciden cuándo derivar a la agencia, arma el resumen de la conversación y solicita la apertura del caso. | D2 |
@@ -381,6 +381,7 @@ flowchart LR
         PORT["Language Model Port<br/>+ adaptadores"]
         PUB["Audit Publisher"]
         STORE[("Conversation Store")]
+        GUIDE["Guide Catalog"]
     end
 
     LLM(["Motor de lenguaje<br/>(externo)"])
@@ -413,12 +414,13 @@ flowchart LR
     GW2 --> CMD
     GW2 --> AGY
     CONF --> PUB
+    MGR --> GUIDE
     PUB -.-> AUD
 
     classDef nuevo fill:#E1F5EE,stroke:#1D9E75,stroke-width:2px,color:#085041
     classDef igual fill:#F1EFE8,stroke:#888780,color:#444441
     classDef ext fill:#F1EFE8,stroke:#5F5E5A,color:#2C2C2A,stroke-dasharray: 4 3
-    class API,MGR,TOOL,CONF,ESC,MIN,PORT,PUB,STORE nuevo
+    class API,MGR,TOOL,CONF,ESC,MIN,PORT,PUB,STORE,GUIDE nuevo
     class WEB,MOB,GW1,GW2,QRY,CMD,AGY,AUD igual
     class LLM ext
 ```
@@ -522,7 +524,7 @@ Los ADRs de esta iteración se registran en la página [ADRs IT5](https://github
 
 | ADR | Título | Decisiones del Step 4 |
 |---|---|---|
-| [ADR-031](https://github.com/lortellado/INGENIERIA-DE-SOFTWARE/wiki/ADRs-IT5#adr-031-llm-con-herramientas-cerradas-y-escalamiento-por-reglas) | LLM con herramientas cerradas y escalamiento por reglas | D1, D2 |
+| [ADR-031](https://github.com/lortellado/INGENIERIA-DE-SOFTWARE/wiki/ADRs-IT5#adr-031-llm-con-herramientas-cerradas-y-escalamiento-por-reglas) | LLM con herramientas cerradas y escalamiento por reglas | D1, D2, D8 |
 | [ADR-032](https://github.com/lortellado/INGENIERIA-DE-SOFTWARE/wiki/ADRs-IT5#adr-032-identidad-del-usuario-propagada-a-los-servicios-existentes) | Identidad del usuario propagada a los servicios existentes | D3 |
 | [ADR-033](https://github.com/lortellado/INGENIERIA-DE-SOFTWARE/wiki/ADRs-IT5#adr-033-confirmaci%C3%B3n-de-acciones-en-dos-pasos-controlada-por-el-sistema) | Confirmación de acciones en dos pasos controlada por el sistema | D4 |
 | [ADR-034](https://github.com/lortellado/INGENIERIA-DE-SOFTWARE/wiki/ADRs-IT5#adr-034-adaptador-del-motor-de-lenguaje-con-interfaz-estable-y-fallback) | Adaptador del motor de lenguaje, con interfaz estable y fallback | D5 |
@@ -563,6 +565,7 @@ Los ADRs de esta iteración se registran en la página [ADRs IT5](https://github
 | Si Trip Command no verifica el dueño del viaje, el asistente tiene que hacerlo | ADR-032 | CRN-19 |
 | El historial de conversaciones guarda datos personales | ADR-036 | Retención corta (24 horas, supuesto) |
 | El texto libre del usuario puede contener datos personales y llega igual al proveedor | ADR-035 | Verificar las condiciones del proveedor |
+| La latencia depende de un tercero | ADR-034, ADR-035 | Prototipo (QA-12) |
 
 ---
 
@@ -585,6 +588,7 @@ Además de CRN-18 y CRN-19 (Step 5):
 - **CRN-20 (Fuente de los pasos a sugerir en UC12):** el asistente no debe depender solo de lo que "sabe" el modelo. Se resuelve en esta iteración con guías acotadas (D8, ADR-031).
 
 Quedan **fuera de alcance**, como se indicó en el Step 2, la medición de la calidad de las respuestas y el costo por consulta del motor de lenguaje. Si se retoman, se registran como una preocupación nueva (CRN-21 en adelante).
+
 ---
 
 ### 6. Próximos pasos
