@@ -179,3 +179,45 @@ flowchart LR
 > En verde, el elemento que se descompone. En gris, los existentes, que no cambian. Con línea punteada, el motor externo. Las conexiones son preliminares: cómo se invocan los servicios existentes (directo o a través del API Gateway) se decide en el Step 4.
 
 La **topología de despliegue** de la Iteración 3 tampoco se modifica: el Assistant Service se despliega como los demás servicios (replicado en las tres zonas de cada región, ADR-008), y las decisiones sobre su escalado se toman en esta iteración.
+
+
+## Step 4: Design concepts y alternativas descartadas
+
+El asistente se integra como un servicio más de la arquitectura existente. Las decisiones son patrones y tácticas aplicados a los drivers de la iteración, con la seguridad primero.
+
+### 1. Decisiones de diseño
+
+| # | Decisión | Táctica / Patrón | Por qué | Drivers | ADR |
+|---|---|---|---|---|---|
+| D1 | El asistente usa un LLM con un **conjunto cerrado de herramientas** | *Limit exposure* | El modelo solo puede invocar tres operaciones: consultar un viaje, proponer un cambio y derivar a la agencia. No accede a datos ni APIs por su cuenta. | UC10, UC11, UC12, QA-13 | 031 |
+| D2 | **Política de escalamiento por reglas** | Regla determinística | El sistema, y no el modelo, decide cuándo derivar a la agencia: pedido fuera de las capacidades del asistente, intentos fallidos repetidos, pedido explícito de un humano, o cambio que involucra reservas de terceros. | CON-6, UC13 | 031 |
+| D3 | **Identidad del usuario propagada** | *Authenticate actors*, *Authorize actors*, *Limit access* | El asistente invoca Trip Query, Trip Command y Agency Integration **a través del API Gateway, con el token (JWT) del usuario**. El usuario y el viaje se toman del token y de la sesión, nunca del texto que genera el modelo. | QA-13, CRN-16 | 032 |
+| D4 | **Confirmación en dos pasos controlada por el sistema** | *Authorize actors*, *Maintain audit trail*, *Inform actors* | El modelo solo **propone** el cambio. El sistema lo valida, genera el resumen y emite un token de confirmación de un solo uso, atado al contenido y con vencimiento. El cambio se aplica solo si el usuario lo confirma con una acción explícita en la interfaz. Se registran el pedido, la confirmación y el resultado. | QA-14, QA-13 | 033 |
+| D5 | **Adaptador del motor de lenguaje** con interfaz estable y fallback | *Use an intermediary*, *Tailor interface*, *Timeout*, *Degradation* | El asistente habla con el motor mediante una interfaz propia, con un adaptador por proveedor. Si el motor tarda o falla, un timeout y un corte de circuito activan el fallback: un mensaje con las alternativas. | QA-15, QA-16, QA-12 | 034 |
+| D6 | **Minimización de datos hacia el motor** | *Limit exposure* | Al motor solo viajan los datos del viaje estrictamente necesarios para la consulta, sin identificadores personales directos (nombre, email, documento). Además, el proveedor se elige con el criterio de que no retenga ni entrene con esos datos. | CRN-17, QA-13 | 035 |
+| D7 | **Assistant Service sin estado, con conversación en almacén propio y escalado independiente** | *Increase resources*, *Introduce concurrency*, *Manage event rate*, *Prioritize events* | La conversación se guarda en un almacén propio con vencimiento, particionado por `traveler_id` (como en ADR-019). El servicio tiene su propio autoescalado y su límite de pedidos por usuario, y ante falta de capacidad el panel tiene prioridad sobre el asistente. | QA-17, QA-12, QA-13 | 036 |
+
+### 2. Alternativas descartadas
+
+| Alternativa | Se descarta porque |
+|---|---|
+| Intenciones y reglas sin LLM (vs D1) | Es más predecible y fácil de testear, pero cada frase nueva exige mantenimiento y no cubre bien la consulta en lenguaje libre (UC10 a UC12). |
+| LLM con acceso directo a datos y APIs (vs D1) | El modelo podría pedir cualquier dato o invocar cualquier operación: viola QA-13. |
+| Que el modelo decida cuándo derivar (vs D2) | Su criterio no es verificable ni auditable, y no garantiza CON-6. |
+| Credenciales de servicio propias con permisos amplios (vs D3) | Si se manipula al modelo, accede a datos de cualquier usuario. |
+| Llamadas internas directas, sin pasar por el Gateway (vs D3) | Crea un camino sin los controles del Gateway (autenticación, límite de pedidos). |
+| Confirmación en lenguaje natural interpretada por el modelo (vs D4) | Un texto manipulado puede simular un "sí". |
+| Sin confirmación (vs D4) | Viola QA-14. |
+| Acoplar el asistente al SDK de un proveedor (vs D5) | Cambiar de proveedor obliga a modificar el asistente: viola QA-16. |
+| Sin fallback ante fallas del motor (vs D5) | Una caída del motor deja al usuario sin alternativa: viola QA-15. |
+| Enviar el viaje completo con datos personales (vs D6) | Expone al tercero más datos de los necesarios. |
+| Estado de la conversación en el cliente (vs D7) | El cliente puede alterar el historial e inyectar mensajes falsos: viola QA-13. |
+| Mismo despliegue y escalado que el panel (vs D7) | Una ráfaga de consultas al asistente le quita recursos al panel: viola QA-17. |
+
+### 3. Costos asumidos
+
+- El asistente es menos flexible que un LLM sin restricciones: solo hace lo que sus herramientas permiten.
+- La confirmación agrega un paso para el usuario.
+- Se agrega un componente (almacén de conversaciones) que guarda datos personales, por lo que su retención debe ser corta.
+- Las respuestas del modelo siguen siendo no determinísticas. Se mitiga limitando lo que puede *hacer*, no garantizando lo que *dice*.
+- Dependemos de un proveedor externo; se mitiga con el adaptador y el fallback.
