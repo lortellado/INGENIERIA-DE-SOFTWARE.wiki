@@ -348,3 +348,179 @@ La iteración se apoya en tres comportamientos de elementos ya diseñados. Si al
 | QA-12 | Datos mínimos al motor, timeout y servicio sin estado |
 | QA-16 | Language Model Port y un adaptador por proveedor |
 | UC10, UC11, UC13, CON-6 | Herramientas, Action Confirmation Manager y Escalation Policy |
+
+
+## Step 6: Sketch de vistas y registro de decisiones
+
+En este paso se documentan las vistas del Assistant Service y se registran las decisiones del Step 4 como ADRs en formato MADR.
+
+### 1. Vista de componentes y conectores: Assistant Service
+
+Muestra el interior del Assistant Service y cómo se conecta con los elementos existentes. En verde, los componentes nuevos. En gris, los existentes (sin cambios). Con línea punteada, el motor externo. Todas las llamadas a servicios existentes pasan por el API Gateway con el token del usuario (D3); se dibuja dos veces el mismo elemento para no cruzar líneas.
+
+```mermaid
+flowchart LR
+    subgraph CLIENTS [" Clientes "]
+        WEB["Front-End Web<br/>(chat + confirmar)"]
+        MOB["Front-End Móvil<br/>(chat + confirmar)"]
+    end
+
+    GW1["API Gateway<br/>(entrada)"]
+
+    subgraph ASSIST [" Assistant Service (nuevo) "]
+        API["Conversation API"]
+        MGR["Conversation Manager"]
+        TOOL["Tool Executor"]
+        CONF["Action Confirmation<br/>Manager"]
+        ESC["Escalation Policy"]
+        MIN["Data Minimizer"]
+        PORT["Language Model Port<br/>+ adaptadores"]
+        PUB["Audit Publisher"]
+        STORE[("Conversation Store")]
+    end
+
+    LLM(["Motor de lenguaje<br/>(externo)"])
+
+    GW2["API Gateway<br/>(llamadas con token del usuario)"]
+
+    subgraph EXIST [" Servicios existentes (sin cambios) "]
+        QRY["Trip Query"]
+        CMD["Trip Command"]
+        AGY["Agency Integration"]
+        AUD[("Audit Log")]
+    end
+
+    WEB --> GW1
+    MOB --> GW1
+    GW1 --> API
+    API --> MGR
+    MGR --> MIN
+    MIN --> PORT
+    PORT -.-> LLM
+    MGR --> TOOL
+    MGR --> ESC
+    MGR <--> STORE
+    TOOL --> CONF
+    CONF <--> STORE
+    TOOL --> GW2
+    CONF --> TOOL
+    ESC --> TOOL
+    GW2 --> QRY
+    GW2 --> CMD
+    GW2 --> AGY
+    CONF --> PUB
+    PUB -.-> AUD
+
+    classDef nuevo fill:#E1F5EE,stroke:#1D9E75,stroke-width:2px,color:#085041
+    classDef igual fill:#F1EFE8,stroke:#888780,color:#444441
+    classDef ext fill:#F1EFE8,stroke:#5F5E5A,color:#2C2C2A,stroke-dasharray: 4 3
+    class API,MGR,TOOL,CONF,ESC,MIN,PORT,PUB,STORE nuevo
+    class WEB,MOB,GW1,GW2,QRY,CMD,AGY,AUD igual
+    class LLM ext
+```
+
+> Cómo leerlo: el Conversation Manager orquesta cada turno. Antes de llamar al motor pasa por el Data Minimizer (D6). Las herramientas las ejecuta el Tool Executor, que agrega la identidad desde la sesión (D3). Los cambios pasan siempre por el Action Confirmation Manager, que solo ejecuta tras la confirmación del usuario (D4).
+
+La **vista de despliegue no cambia** respecto de la Iteración 3: el Assistant Service y el Conversation Store se despliegan como el resto, replicados en las tres zonas de cada región.
+
+---
+
+### 2. Secuencia: un cambio con confirmación (QA-14, QA-13)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor V as Viajero
+    participant GW as API Gateway
+    participant API as Conversation API
+    participant MGR as Conversation Manager
+    participant LLM as Language Model Port
+    participant TOOL as Tool Executor
+    participant CONF as Action Confirmation
+    participant CMD as Trip Command
+    participant AUD as Audit Log
+
+    rect rgba(66, 135, 245, 0.18)
+    Note over V,CONF: Propuesta del cambio
+    V->>GW: POST /v1/asistente/mensajes (JWT)
+    GW->>API: mensaje + identidad validada
+    API->>MGR: turno(usuario de la sesión, mensaje)
+    MGR->>LLM: generar(datos mínimos, herramientas)
+    LLM-->>MGR: solicita proponer_cambio(viajeId, cambio)
+    MGR->>TOOL: ejecutar herramienta
+    TOOL->>CONF: crear acción pendiente (usuario de la sesión)
+    CONF-->>V: resumen + botón confirmar (vence en pocos minutos)
+    Note over CONF: No se modificó nada todavía
+    end
+
+    rect rgba(29, 158, 117, 0.20)
+    Note over V,AUD: Confirmación explícita
+    V->>GW: POST .../acciones/{id}/confirmar (JWT)
+    GW->>API: confirmación + identidad validada
+    API->>CONF: confirmar(accionId, usuario)
+    CONF->>CONF: verifica dueño, vencimiento y un solo uso
+    CONF->>TOOL: ejecutar cambio confirmado
+    TOOL->>GW: pedido a Trip Command (token del usuario)
+    GW->>CMD: aplicar cambio
+    CMD-->>V: cambio aplicado
+    CONF->>AUD: registra pedido, confirmación y resultado
+    end
+
+    rect rgba(224, 75, 75, 0.20)
+    Note over V,CONF: Si otro usuario o un texto manipulado intenta confirmar
+    V->>GW: confirmar con otro token
+    GW->>API: identidad de otra persona
+    API->>CONF: confirmar(accionId, otro usuario)
+    CONF-->>V: 403, no se ejecuta nada, se registra el intento
+    end
+```
+
+---
+
+### 3. Secuencia: falla del motor de lenguaje (QA-15)
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor V as Viajero
+    participant GW as API Gateway
+    participant API as Conversation API
+    participant MGR as Conversation Manager
+    participant PORT as Language Model Port
+    participant LLM as Motor de lenguaje
+
+    V->>GW: POST /v1/asistente/mensajes
+    GW->>API: mensaje + identidad
+    API->>MGR: turno
+    MGR->>PORT: generar(contexto)
+    PORT->>LLM: solicitud
+    Note over PORT,LLM: Sin respuesta dentro del tiempo máximo
+    PORT-->>MGR: timeout, se abre el corte de circuito
+    MGR-->>API: fallback con alternativas
+    API-->>V: 503 + "contactar a la agencia" o "usar el panel"
+
+    rect rgba(29, 158, 117, 0.20)
+    Note over V,PORT: Mientras el circuito está abierto
+    V->>GW: nuevo mensaje
+    GW->>API: mensaje
+    API->>MGR: turno
+    MGR-->>V: fallback inmediato, sin llamar al motor
+    end
+```
+
+> El panel de viajes (Trip Query) no participa de este flujo: sigue respondiendo con normalidad (QA-15).
+
+---
+
+### 4. Decisiones registradas (ADRs)
+
+Los ADRs de esta iteración se registran en la página [ADRs IT5](https://github.com/lortellado/INGENIERIA-DE-SOFTWARE/wiki/ADRs-IT5), a continuación de la numeración existente. Los ADR-001 a ADR-030 no se modifican.
+
+| ADR | Título | Decisiones del Step 4 |
+|---|---|---|
+| [ADR-031](https://github.com/lortellado/INGENIERIA-DE-SOFTWARE/wiki/ADRs-IT5#adr-031) | LLM con herramientas cerradas y escalamiento por reglas | D1, D2 |
+| [ADR-032](https://github.com/lortellado/INGENIERIA-DE-SOFTWARE/wiki/ADRs-IT5#adr-032) | Identidad del usuario propagada a los servicios existentes | D3 |
+| [ADR-033](https://github.com/lortellado/INGENIERIA-DE-SOFTWARE/wiki/ADRs-IT5#adr-033) | Confirmación de acciones en dos pasos controlada por el sistema | D4 |
+| [ADR-034](https://github.com/lortellado/INGENIERIA-DE-SOFTWARE/wiki/ADRs-IT5#adr-034) | Adaptador del motor de lenguaje, con interfaz estable y fallback | D5 |
+| [ADR-035](https://github.com/lortellado/INGENIERIA-DE-SOFTWARE/wiki/ADRs-IT5#adr-035) | Minimización de datos enviados al motor de lenguaje | D6 |
+| [ADR-036](https://github.com/lortellado/INGENIERIA-DE-SOFTWARE/wiki/ADRs-IT5#adr-036) | Assistant Service sin estado, conversación en almacén propio y escalado independiente | D7 |
